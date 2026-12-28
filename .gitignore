@@ -1,0 +1,9 @@
+.venv/
+.env
+node_modules/
+__pycache__/
+*.pyc
+data/
+static/app.js
+migrations/__pycache__/
+.pytest_cache/

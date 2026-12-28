@@ -1,0 +1,41 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild frontend/main.tsx --bundle --minify --jsx=automatic --define:process.env.NODE_ENV='\"production\"' --outfile=static/app.js",
+    "typecheck": "tsc --noEmit",
+    "typecheck:watch": "tsc --noEmit --watch",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "react": "^18",
+    "react-dom": "^18",
+    "@inertiajs/react": "^2",
+    "@tiptap/react": "^2",
+    "@tiptap/pm": "^2",
+    "@tiptap/starter-kit": "^2",
+    "@tiptap/extension-link": "^2",
+    "@tiptap/extension-image": "^2",
+    "@tiptap/extension-underline": "^2",
+    "react-dropzone": "^14",
+    "dompurify": "^3",
+    "date-fns": "^3",
+    "zustand": "^4",
+    "clsx": "^2"
+  },
+  "devDependencies": {
+    "esbuild": "*",
+    "typescript": "^5",
+    "@types/react": "^18",
+    "@types/react-dom": "^18",
+    "@types/node": "^20",
+    "vitest": "^2",
+    "jsdom": "*",
+    "@vitejs/plugin-react": "^4",
+    "@testing-library/react": "^16",
+    "@testing-library/dom": "^10",
+    "@testing-library/jest-dom": "^6",
+    "@testing-library/user-event": "^14",
+    "vite-tsconfig-paths": "^5"
+  }
+}
