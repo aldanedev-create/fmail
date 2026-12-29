@@ -6,8 +6,10 @@ BASE_DIR = Path(__file__).resolve().parent
 ROOT = BASE_DIR
 env.load(BASE_DIR / ".env")
 
+ENVIRONMENT = env.str("FLAXON_ENV", default="development")
+IS_PRODUCTION = ENVIRONMENT == "production"
 PROJECT_NAME = "mail"
-DEBUG = env.bool("FLAXON_DEBUG", default=True)
+DEBUG = env.bool("FLAXON_DEBUG", default=False)
 SECRET_KEY = env.str("FLAXON_SECRET_KEY")
 ALLOWED_HOSTS = env.list("FLAXON_ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "testserver"])
 DATABASE_URL = env.str("DATABASE_URL", default=f"sqlite://{BASE_DIR / 'data' / 'app.sqlite3'}")
@@ -26,6 +28,15 @@ MAIL_USE_TLS = env.bool("MAIL_USE_TLS", default=True)
 MAIL_USE_SSL = env.bool("MAIL_USE_SSL", default=False)
 MAIL_FROM = env.str("MAIL_FROM", default="noreply@fmail.local")
 
-INBOUND_WEBHOOK_SECRET = env.str("INBOUND_WEBHOOK_SECRET", default="dev-secret-change-me")
+# No default — the webhook is disabled (503) until this is set.
+INBOUND_WEBHOOK_SECRET = env.str("INBOUND_WEBHOOK_SECRET", default="")
 
 ATTACHMENTS_DIR = env.str("ATTACHMENTS_DIR", default=str(BASE_DIR / "data" / "attachments"))
+
+# Extra origins allowed to open WebSockets (same-origin is always allowed).
+WS_ALLOWED_ORIGINS = env.list("WS_ALLOWED_ORIGINS", default=[])
+
+# --- Production flags (see core/prod_checks.py) ---
+INBOUND_ENABLED = env.bool("INBOUND_ENABLED", default=True)
+ALLOW_SQLITE_IN_PRODUCTION = env.bool("ALLOW_SQLITE_IN_PRODUCTION", default=False)
+MAIL_ALLOW_CONSOLE = env.bool("MAIL_ALLOW_CONSOLE", default=False)

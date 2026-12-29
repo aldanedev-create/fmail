@@ -2,7 +2,7 @@
 
 import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from flaxon.db import in_transaction
@@ -47,26 +47,62 @@ async def unread_counts(user: User) -> dict[str, int]:
     return {"inbox": inbox, "starred": starred, "sent": sent, "trash": trash, "draft": draft}
 
 
-async def list_messages(user: User, folder: str, search: str, page: int, per_page: int = 50):
+async def list_messages(user: User, folder: str, search: str, page: int, per_page: int = 50, label_id: int | None = None):
     try:
         from tortoise.expressions import Q
     except ImportError:  # pragma: no cover
         from tortoise.query_utils import Q
 
     base = Message.filter(owner=user)
-    if folder == "starred":
-        base = base.filter(starred=True).exclude(folder="trash")
+    if label_id is not None:
+        # Label filter is orthogonal to folder — show messages with this label regardless of folder.
+        msg_ids_with_label = list(
+            await MessageLabel.filter(label_id=label_id, label__owner=user).values_list("message_id", flat=True)
+        )
+        if not msg_ids_with_label:
+            return [], 0
+        base = base.filter(id__in=msg_ids_with_label)
     else:
-        base = base.filter(folder=folder)
+        if folder == "starred":
+            base = base.filter(starred=True).exclude(folder="trash")
+        else:
+            base = base.filter(folder=folder)
+
     if search:
         base = base.filter(
             Q(subject__icontains=search) | Q(sender__icontains=search) | Q(body__icontains=search)
         )
+
     total = await base.count()
     msgs = await base.order_by("-id").offset((page - 1) * per_page).limit(per_page)
+    msg_ids = [m.id for m in msgs]
+
+    all_atts = await Attachment.filter(message_id__in=msg_ids).values(
+        "id", "message_id", "filename", "content_type", "size"
+    ) if msg_ids else []
+    atts_by_msg: dict[int, list[dict]] = {}
+    for a in all_atts:
+        atts_by_msg.setdefault(a["message_id"], []).append({
+            "id": a["id"], "filename": a["filename"],
+            "content_type": a["content_type"], "size": a["size"],
+        })
+
+    all_ml = await MessageLabel.filter(message_id__in=msg_ids).values(
+        "message_id", "label_id"
+    ) if msg_ids else []
+    label_ids = list({ml["label_id"] for ml in all_ml})
+    labels_by_id: dict[int, dict] = {}
+    if label_ids:
+        for lb in await Label.filter(id__in=label_ids):
+            labels_by_id[lb.id] = {"id": lb.id, "name": lb.name, "color": lb.color}
+    labels_by_msg: dict[int, list[dict]] = {}
+    for ml in all_ml:
+        lbl = labels_by_id.get(ml["label_id"])
+        if lbl:
+            labels_by_msg.setdefault(ml["message_id"], []).append(lbl)
+
     rows = []
     for m in msgs:
-        atts = await Attachment.filter(message=m).values("id", "filename", "content_type", "size")
         rows.append({
             "id": m.id,
             "thread_id": m.thread_id,
@@ -77,8 +113,10 @@ async def list_messages(user: User, folder: str, search: str, page: int, per_pag
             "body_html": m.body_html,
             "read": m.read,
             "starred": m.starred,
+            "status": m.status,
             "created_at": m.created_at.isoformat(),
-            "attachments": list(atts),
+            "attachments": atts_by_msg.get(m.id, []),
+            "labels": labels_by_msg.get(m.id, []),
         })
     return rows, total
 
@@ -90,15 +128,39 @@ async def labels_for(user: User) -> list[dict]:
 
 async def thread_messages(user: User, thread: Thread) -> list[dict]:
     msgs = await Message.filter(owner=user, thread=thread).order_by("id")
+    msg_ids = [m.id for m in msgs]
+    all_atts = await Attachment.filter(message_id__in=msg_ids).values(
+        "id", "message_id", "filename", "content_type", "size"
+    ) if msg_ids else []
+    atts_by_msg: dict[int, list[dict]] = {}
+    for a in all_atts:
+        atts_by_msg.setdefault(a["message_id"], []).append({
+            "id": a["id"], "filename": a["filename"],
+            "content_type": a["content_type"], "size": a["size"],
+        })
+    all_ml = await MessageLabel.filter(message_id__in=msg_ids).values(
+        "message_id", "label_id"
+    ) if msg_ids else []
+    label_ids = list({ml["label_id"] for ml in all_ml})
+    labels_by_id: dict[int, dict] = {}
+    if label_ids:
+        for lb in await Label.filter(id__in=label_ids):
+            labels_by_id[lb.id] = {"id": lb.id, "name": lb.name, "color": lb.color}
+    labels_by_msg: dict[int, list[dict]] = {}
+    for ml in all_ml:
+        lbl = labels_by_id.get(ml["label_id"])
+        if lbl:
+            labels_by_msg.setdefault(ml["message_id"], []).append(lbl)
+
     rows = []
     for m in msgs:
-        atts = await Attachment.filter(message=m).values("id", "filename", "content_type", "size")
         rows.append({
             "id": m.id, "sender": m.sender, "recipient": m.recipient,
             "subject": m.subject, "body": m.body, "body_html": m.body_html,
-            "read": m.read, "starred": m.starred,
+            "read": m.read, "starred": m.starred, "status": m.status,
             "created_at": m.created_at.isoformat(),
-            "attachments": list(atts),
+            "attachments": atts_by_msg.get(m.id, []),
+            "labels": labels_by_msg.get(m.id, []),
         })
     return rows
 
@@ -146,3 +208,16 @@ async def delete_message_and_files(message: Message) -> None:
                 path.unlink()
         await att.delete()
     await message.delete()
+
+async def cleanup_orphan_attachments(max_age_hours: int = 24) -> int:
+    """Remove pending (message=None) attachments older than max_age_hours."""
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    orphans = await Attachment.filter(message=None, created_at__lt=cutoff).all()
+    removed = 0
+    for att in orphans:
+        path = attachments_dir() / att.storage_key
+        if path.exists():
+            path.unlink()
+        await att.delete()
+        removed += 1
+    return removed

@@ -65,3 +65,33 @@ async def test_cross_user_thread_page_is_404(client: AsyncClient, second_client:
 
     r = await second_client.get(f"/threads/{thread.id}")
     assert r.status_code == 404
+
+
+async def test_thread_open_marks_messages_read(client, second_client):
+    """Opening a thread marks its unread messages as read."""
+    headers_a = await _register(client, "read-a@t.com")
+    await _register(second_client, "read-b@t.com")
+
+    await client.post(
+        "/messages",
+        json={"to": "read-b@t.com", "subject": "Read me", "body": "body"},
+        headers=headers_a,
+    )
+
+    with orm_bound():
+        from models import Message, Thread, User
+        b = await User.get(email="read-b@t.com")
+        thread = await Thread.filter(owner=b).first()
+        unread_before = await Message.filter(owner=b, thread=thread, read=False).count()
+        thread_id = thread.id
+    assert unread_before == 1
+
+    # B opens the thread
+    r = await second_client.get(f"/threads/{thread_id}")
+    assert r.status_code == 200
+
+    with orm_bound():
+        from models import Message, User
+        b = await User.get(email="read-b@t.com")
+        unread_after = await Message.filter(owner=b, thread_id=thread_id, read=False).count()
+    assert unread_after == 0

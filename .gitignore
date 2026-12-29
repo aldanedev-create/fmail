@@ -4,6 +4,12 @@ node_modules/
 __pycache__/
 *.pyc
 data/
-static/app.js
+static/js/
 migrations/__pycache__/
 .pytest_cache/
+backups/
+test-results/
+playwright-report/
+.env
+data/
+backups/

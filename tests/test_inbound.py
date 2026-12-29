@@ -4,7 +4,7 @@ import json
 
 from tests.helpers import csrf, orm_bound
 
-SECRET = "dev-secret-change-me"
+SECRET = "test-webhook-secret"
 
 
 def _sign(body: bytes) -> str:
@@ -115,3 +115,6 @@ async def test_inbound_sanitizes_html(client, second_client):
     assert "<script>" not in html
     assert "onerror" not in html
     assert "alert" not in html
+    assert "<img" not in html
+    # nh3 disallows <img> to block tracking pixels
+    assert "<img" not in html

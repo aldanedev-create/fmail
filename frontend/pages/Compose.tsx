@@ -5,18 +5,13 @@ import DOMPurify from 'dompurify'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { AttachmentMeta, Counts, Label } from '@/types/domain'
 import type { SharedProps } from '@/types/inertia'
-import { Sidebar } from '@/components/Sidebar'
+import { Layout } from '@/components/Layout'
 import { AttachmentDropzone } from '@/components/AttachmentDropzone'
 
 interface ComposeProps extends SharedProps {
   me: string
   mode: 'new' | 'reply' | 'forward' | 'draft'
-  prefill: {
-    to: string
-    subject: string
-    body_html: string
-    draft_id: number | null
-  }
+  prefill: { to: string; subject: string; body_html: string; draft_id: number | null }
   counts: Counts
   labels: Label[]
   folder: string
@@ -44,19 +39,13 @@ async function uploadFile(file: File): Promise<AttachmentMeta> {
   return await res.json()
 }
 
-export default function Compose({ me, mode, prefill, counts, labels }: ComposeProps) {
-  const form = useForm<{ to: string; subject: string }>({
-    to: prefill.to,
-    subject: prefill.subject,
-  })
+export default function Compose({ me, mode, prefill, counts, labels, errors, flash, folder }: ComposeProps) {
+  const form = useForm<{ to: string; subject: string }>({ to: prefill.to, subject: prefill.subject })
   const [draftId] = useState<number | null>(prefill.draft_id)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const [uploadError, setUploadError] = useState<string | null>(null)
 
-  const editor = useEditor({
-    extensions: [StarterKit],
-    content: prefill.body_html,
-  })
+  const editor = useEditor({ extensions: [StarterKit], content: prefill.body_html })
 
   const handleFiles = async (files: File[]) => {
     setUploadError(null)
@@ -70,8 +59,7 @@ export default function Compose({ me, mode, prefill, counts, labels }: ComposePr
     }
   }
 
-  const removeAttachment = (key: string) =>
-    setAttachments(prev => prev.filter(a => a.storage_key !== key))
+  const removeAttachment = (id: number) => setAttachments(prev => prev.filter(a => a.id !== id))
 
   const buildPayload = () => {
     const html = editor?.getHTML() ?? ''
@@ -80,7 +68,7 @@ export default function Compose({ me, mode, prefill, counts, labels }: ComposePr
       body: htmlToText(html),
       body_html: html,
       draft_id: draftId,
-      attachments,
+      attachment_ids: attachments.map(a => a.id),
     }
   }
 
@@ -102,39 +90,61 @@ export default function Compose({ me, mode, prefill, counts, labels }: ComposePr
   }
 
   return (
-    <div>
-      <p>{me}</p>
-      <Sidebar folder="inbox" counts={counts} labels={labels} />
-      <h1>Compose ({mode})</h1>
+    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
+      <h1 className="h4 mb-3">Compose ({mode})</h1>
       <form onSubmit={submit}>
-        <input
-          aria-label="To"
-          value={form.data.to}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('to', e.target.value)}
-        />
-        <input
-          aria-label="Subject"
-          value={form.data.subject}
-          onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('subject', e.target.value)}
-        />
-        <EditorContent editor={editor} />
+        <div className="mb-2">
+          <input
+            aria-label="To"
+            className="form-control"
+            placeholder="To"
+            value={form.data.to}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('to', e.target.value)}
+          />
+          {errors.to && <div role="alert" className="alert alert-danger mt-1 mb-0 py-1 px-2 small">{errors.to}</div>}
+        </div>
+        <div className="mb-2">
+          <input
+            aria-label="Subject"
+            className="form-control"
+            placeholder="Subject"
+            value={form.data.subject}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('subject', e.target.value)}
+          />
+        </div>
+        {editor && (
+          <div className="btn-group mb-2" role="toolbar" aria-label="Formatting">
+            <button type="button" className="btn btn-outline-secondary btn-sm"
+                    onClick={() => editor.chain().focus().toggleBold().run()}>B</button>
+            <button type="button" className="btn btn-outline-secondary btn-sm"
+                    onClick={() => editor.chain().focus().toggleItalic().run()}>I</button>
+            <button type="button" className="btn btn-outline-secondary btn-sm"
+                    onClick={() => editor.chain().focus().toggleBulletList().run()}>•</button>
+          </div>
+        )}
+        <div className="border rounded p-2 mb-2">
+          <EditorContent editor={editor} />
+        </div>
         <AttachmentDropzone onFiles={handleFiles} />
-        {uploadError && <p role="alert">{uploadError}</p>}
+        {uploadError && <div role="alert" className="alert alert-danger">{uploadError}</div>}
+        {errors.attachments && <div role="alert" className="alert alert-danger">{errors.attachments}</div>}
         {attachments.length > 0 && (
-          <ul aria-label="Pending attachments">
+          <ul aria-label="Pending attachments" className="list-group mb-2">
             {attachments.map(a => (
-              <li key={a.storage_key}>
-                {a.filename} ({a.size} bytes)
-                <button type="button" onClick={() => removeAttachment(a.storage_key)}>
+              <li key={a.id} className="list-group-item d-flex justify-content-between align-items-center">
+                {a.filename} <span className="text-muted small">({a.size} bytes)</span>
+                <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => removeAttachment(a.id)}>
                   Remove
                 </button>
               </li>
             ))}
           </ul>
         )}
-        <button disabled={form.processing}>Send</button>
-        <button type="button" onClick={saveDraft}>Save draft</button>
+        <div className="btn-group">
+          <button className="btn btn-primary" disabled={form.processing}>Send</button>
+          <button type="button" className="btn btn-outline-secondary" onClick={saveDraft}>Save draft</button>
+        </div>
       </form>
-    </div>
+    </Layout>
   )
 }

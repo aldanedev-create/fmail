@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: fmail
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt && npm ci && npm run build
+    startCommand: bash scripts/start.sh
+    healthCheckPath: /health/live
+    disk:
+      name: fmail-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: FLAXON_ENV
+        value: production
+      - key: FLAXON_DEBUG
+        value: "0"
+      - key: FLAXON_SECRET_KEY
+        generateValue: true
+      - key: FLAXON_ALLOWED_HOSTS
+        value: fmail.onrender.com
+      - key: DATABASE_URL
+        value: sqlite:///var/data/app.sqlite3
+      - key: ATTACHMENTS_DIR
+        value: /var/data/attachments
+      - key: ALLOW_SQLITE_IN_PRODUCTION
+        value: "1"
+      - key: INBOUND_ENABLED
+        value: "1"
+      - key: INBOUND_WEBHOOK_SECRET
+        sync: false
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_USE_TLS
+        value: "1"
+      - key: MAIL_USE_SSL
+        value: "0"
+      - key: WS_ALLOWED_ORIGINS
+        value: https://fmail.onrender.com
+      - key: WEB_CONCURRENCY
+        value: "1"

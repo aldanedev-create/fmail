@@ -25,19 +25,26 @@ def _signature_ok(secret: str, body: bytes, received: str) -> bool:
 
 
 def _sanitize_html(html: str) -> str:
-    # Strip dangerous blocks and attributes. Client-side DOMPurify is the second layer.
-    html = re.sub(
-        r"<\s*(script|style|iframe|object|embed)[^>]*>.*?<\s*/\s*\1\s*>",
-        "", html, flags=re.IGNORECASE | re.DOTALL,
-    )
-    html = re.sub(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", "", html, flags=re.IGNORECASE)
-    html = re.sub(r"javascript:", "", html, flags=re.IGNORECASE)
-    return html
+    """Sanitize inbound HTML with nh3. Disallows <img> to block tracking pixels."""
+    import nh3
+    ALLOWED_TAGS = {
+        "p", "br", "hr", "a", "strong", "b", "em", "i", "u",
+        "ul", "ol", "li", "blockquote", "code", "pre",
+        "h1", "h2", "h3", "h4", "h5", "h6",
+        "table", "thead", "tbody", "tr", "td", "th",
+    }
+    ALLOWED_ATTRS = {"a": {"href", "title"}}
+    return nh3.clean(html, tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS)
 
 
 @inbound.post("/webhooks/inbound")
 async def inbound_webhook(request: Request):
     settings = get_app().settings
+    if not getattr(settings, "INBOUND_ENABLED", True):
+        raise HTTPException(503, "Inbound webhook disabled")
+    if not settings.INBOUND_WEBHOOK_SECRET:
+        # No default secret — the endpoint stays disabled until one is configured.
+        raise HTTPException(503, "Webhook not configured")
     body = await request.body()
     sig = request.headers.get("x-inbound-signature", "")
 

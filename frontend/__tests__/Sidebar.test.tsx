@@ -20,7 +20,13 @@ describe('Sidebar', () => {
     expect(link).toHaveAttribute('aria-current', 'page')
   })
 
-  it('renders labels when provided', () => {
+  it('renders a Compose link', () => {
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    const compose = screen.getByRole('link', { name: /compose/i })
+    expect(compose).toHaveAttribute('href', '/compose')
+  })
+
+  it('renders labels as links', () => {
     renderWithInertia(
       <Sidebar
         folder="inbox"
@@ -28,6 +34,27 @@ describe('Sidebar', () => {
         labels={[{ id: 1, name: 'Important', color: '#f00' }]}
       />,
     )
-    expect(screen.getByText('Important')).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: /Important/i })
+    expect(link).toHaveAttribute('href', '/?label=1')
+  })
+
+  it('marks active label', () => {
+    renderWithInertia(
+      <Sidebar
+        folder="inbox"
+        counts={countsFixture}
+        labels={[{ id: 1, name: 'Work', color: '#00f' }]}
+        activeLabelId={1}
+      />,
+    )
+    const link = screen.getByRole('link', { name: /Work/i })
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('shows new-label form when + is clicked', async () => {
+    const user = (await import('@testing-library/user-event')).default
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    await user.click(screen.getByLabelText('New label'))
+    expect(screen.getByLabelText('Label name')).toBeInTheDocument()
   })
 })

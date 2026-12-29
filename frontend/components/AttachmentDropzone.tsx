@@ -8,9 +8,13 @@ interface Props {
 export function AttachmentDropzone({ onFiles, disabled }: Props) {
   const { getRootProps, getInputProps } = useDropzone({ onDrop: onFiles, disabled })
   return (
-    <div {...getRootProps()} data-testid="dropzone">
+    <div
+      {...getRootProps()}
+      data-testid="dropzone"
+      className="border border-2 border-dashed rounded p-3 text-center text-muted mb-2"
+    >
       <input {...getInputProps()} aria-label="Attach files" />
-      <p>Drop files here or click to attach</p>
+      <p className="mb-0 small">Drop files here or click to attach</p>
     </div>
   )
 }

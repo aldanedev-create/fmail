@@ -35,8 +35,10 @@ describe('Mailbox', () => {
     }
     renderWithInertia(<Mailbox {...mailboxProps} ws_token="tok" />)
     expect(instances.length).toBe(1)
-    expect(instances[0].url).toContain('/ws/mail?token=tok')
-    instances[0].onmessage?.({ data: JSON.stringify({ type: 'new_mail', count: 1 }) })
+    const first = instances[0]
+    if (!first) throw new Error('WebSocket was not constructed')
+    expect(first.url).toContain('/ws/mail?token=tok')
+    first.onmessage?.({ data: JSON.stringify({ type: 'new_mail', count: 1 }) })
     expect(router.reload).toHaveBeenCalledWith({ only: ['messages', 'counts'] })
   })
 

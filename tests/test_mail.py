@@ -37,15 +37,19 @@ async def test_send_creates_inbox_and_sent(client: AsyncClient, second_client: A
     assert inbox[0].owner_id == b.id
 
 
-async def test_send_unknown_recipient(client: AsyncClient):
-    headers = await _register(client, "sender@t.com")
+async def test_send_external_recipient_allowed(client: AsyncClient, monkeypatch):
+    """External addresses are allowed — SMTP delivers them."""
+    async def fake_send(**kwargs):
+        pass
+    monkeypatch.setattr("modules.mail.routes.send_mail", fake_send)
+
+    headers = await _register(client, "sender-ext-35@t.com")
     r = await client.post(
         "/messages",
-        json={"to": "nobody@t.com", "subject": "Hi", "body": "x"},
+        json={"to": "nobody@outside.com", "subject": "Hi ext", "body": "x"},
         headers=headers,
-        follow_redirects=True,
     )
-    assert page_props(r).get("errors", {}).get("to") == "No user with that address"
+    assert r.status_code == 303
 
 
 async def test_star_toggles(client: AsyncClient):
@@ -119,3 +123,74 @@ async def test_cross_user_trash_is_404(client: AsyncClient, second_client: Async
 
     r = await second_client.post(f"/messages/{msg_id}/trash", headers=headers_b)
     assert r.status_code == 404
+
+
+async def test_send_error_preserves_prefill(client):
+    """An invalid email redirects to /compose and preserves what the user wrote."""
+    headers = await _register(client, "preserve-1@t.com")
+    r = await client.post(
+        "/messages",
+        json={"to": "not-an-email", "subject": "Important subject", "body": "Important body"},
+        headers=headers,
+        follow_redirects=True,
+    )
+    props = page_props(r)
+    assert "to" in props.get("errors", {})
+    assert props.get("prefill", {}).get("subject") == "Important subject"
+    assert "Important body" in props.get("prefill", {}).get("body_html", "")
+
+
+async def test_send_error_preserves_draft_id(client):
+    """A send failure from a draft preserves draft_id so the draft isn't lost."""
+    headers = await _register(client, "preserve-2@t.com")
+    await client.post(
+        "/drafts",
+        json={"to": "x@x.com", "subject": "My Draft", "body": "draft body"},
+        headers=headers,
+    )
+    with orm_bound():
+        from models import Message, User
+        u = await User.get(email="preserve-2@t.com")
+        draft = await Message.filter(owner=u, folder="draft").first()
+        draft_id = draft.id
+
+    r = await client.post(
+        "/messages",
+        json={"to": "not-an-email", "subject": "My Draft", "body": "draft body", "draft_id": draft_id},
+        headers=headers,
+        follow_redirects=True,
+    )
+    props = page_props(r)
+    assert "to" in props.get("errors", {})
+    assert props.get("prefill", {}).get("draft_id") == draft_id
+
+
+async def test_attachment_error_preserves_prefill(client, second_client):
+    """Cross-user attachment error also redirects to /compose with prefill preserved."""
+    await _register(client, "preserve-3-a@t.com")
+    headers_b = await _register(second_client, "preserve-3-b@t.com")
+
+    # A uploads an attachment
+    r = await client.post(
+        "/attachments",
+        files={"file": ("secret.txt", b"secret", "text/plain")},
+        headers=await csrf(client),
+    )
+    meta = r.json()
+
+    # B tries to send using A's attachment id
+    r = await second_client.post(
+        "/messages",
+        json={
+            "to": "preserve-3-a@t.com",
+            "subject": "Steal attempt",
+            "body": "my stolen text",
+            "attachment_ids": [meta["id"]],
+        },
+        headers=headers_b,
+        follow_redirects=True,
+    )
+    props = page_props(r)
+    assert "attachments" in props.get("errors", {})
+    assert props.get("prefill", {}).get("subject") == "Steal attempt"
+    assert "my stolen text" in props.get("prefill", {}).get("body_html", "")

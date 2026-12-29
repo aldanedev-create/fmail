@@ -13,7 +13,8 @@ def test_env(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("db")
     os.environ["DATABASE_URL"] = f"sqlite://{tmp / 'test.sqlite3'}"
     os.environ["FLAXON_DEBUG"] = "1"
-    os.environ.setdefault("FLAXON_SECRET_KEY", "test-secret-not-for-prod")
+    os.environ.setdefault("FLAXON_SECRET_KEY", "test-secret-not-for-production-use-only-32-bytes-minimum")
+    os.environ["INBOUND_WEBHOOK_SECRET"] = "test-webhook-secret"
     subprocess.run(
         [sys.executable, "management.py", "migrate"],
         check=True,
@@ -38,3 +39,12 @@ async def second_client(client):
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limit():
+    """Each test starts with a clean rate limiter so hammering in one test
+    does not affect the next."""
+    from core import rate_limit as rl
+    rl.reset()
+    yield

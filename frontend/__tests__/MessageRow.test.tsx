@@ -31,6 +31,15 @@ describe('MessageRow', () => {
     expect(link).toHaveAttribute('href', '/compose?draft=1')
   })
 
+  it('renders label chips', () => {
+    const labeled = {
+      ...messageFixture,
+      labels: [{ id: 9, name: 'Important', color: '#f00' }],
+    }
+    renderWithInertia(<MessageRow message={labeled} folder="inbox" />)
+    expect(screen.getByText('Important')).toBeInTheDocument()
+  })
+
   it('shows attachment indicator when attachments exist', () => {
     const withAtt = { ...messageFixture, attachments: [{ id: 1, filename: 'a.txt', content_type: 'text/plain', size: 10 }] }
     renderWithInertia(<MessageRow message={withAtt} folder="inbox" />)

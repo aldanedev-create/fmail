@@ -30,16 +30,20 @@ class Message(Model):
     body_html = fields.TextField(null=True)
     read = fields.BooleanField(default=False)
     starred = fields.BooleanField(default=False)
+    status = fields.CharField(max_length=10, default="sent")  # pending | sent | failed
     created_at = fields.DatetimeField(auto_now_add=True)
 
 
 class Attachment(Model):
     id = fields.IntField(primary_key=True)
-    message = fields.ForeignKeyField("models.Message", related_name="attachments")
+    owner = fields.ForeignKeyField("models.User", related_name="uploads")
+    message = fields.ForeignKeyField("models.Message", related_name="attachments", null=True)
     filename = fields.CharField(max_length=255)
     content_type = fields.CharField(max_length=120)
     size = fields.IntField()
-    storage_key = fields.CharField(max_length=255)  # relative path under ATTACHMENTS_DIR
+    storage_key = fields.CharField(max_length=255)
+    created_at = fields.DatetimeField(auto_now_add=True)
+    created_at = fields.DatetimeField(auto_now_add=True)  # relative path under ATTACHMENTS_DIR
 
 
 class Label(Model):

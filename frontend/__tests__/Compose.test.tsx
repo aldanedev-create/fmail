@@ -39,6 +39,16 @@ describe('Compose', () => {
     expect(screen.getByRole('button', { name: /save draft/i })).toBeInTheDocument()
   })
 
+  it('displays errors.to when present', () => {
+    renderWithInertia(
+      <Compose
+        {...baseProps}
+        errors={{ to: 'No user with that address' }}
+      />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('No user with that address')
+  })
+
   it('renders draft mode with draft_id prefill', () => {
     renderWithInertia(
       <Compose

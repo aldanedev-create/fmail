@@ -16,8 +16,10 @@ export const messageFixture: Message = {
   body_html: null,
   read: false,
   starred: false,
+  status: 'sent',
   created_at: '2025-01-01T00:00:00Z',
   attachments: [],
+  labels: [],
 }
 
 export const mailboxProps = {
@@ -33,4 +35,5 @@ export const mailboxProps = {
   flash: {},
   errors: {},
   ws_token: 'test-token',
+  active_label_id: null,
 }

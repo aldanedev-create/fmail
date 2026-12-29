@@ -18,3 +18,16 @@ async def sign_in(request: Request, user_id: int) -> None:
     old_id = request.session.regenerate()  # prevents session fixation
     await app_setup.get_app().sessions.delete(old_id)
     request.session["user_id"] = user_id
+
+
+def client_ip(request: Request) -> str:
+    """Best-effort client IP for rate limiting keys."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    client = getattr(request, "client", None)
+    host = getattr(client, "host", None)
+    if host:
+        return host
+    scope_client = (request.scope.get("client") or (None,))[0] if hasattr(request, "scope") else None
+    return scope_client or "unknown"

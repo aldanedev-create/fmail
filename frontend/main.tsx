@@ -1,20 +1,22 @@
+import 'bootstrap/dist/css/bootstrap.min.css'
 import { createRoot } from 'react-dom/client'
 import { createInertiaApp } from '@inertiajs/react'
 import type { ComponentType } from 'react'
-import Login from './pages/Login'
-import Mailbox from './pages/Mailbox'
-import Thread from './pages/Thread'
-import Compose from './pages/Compose'
 
-// Page components receive arbitrary server props from Inertia, so `any` is
-// the honest type at this boundary. Each page narrows with its own Props type.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PageComponent = ComponentType<any>
+type Loader = () => Promise<{ default: PageComponent }>
 
-const pages: Record<string, PageComponent> = { Login, Mailbox, Thread, Compose }
+// Compose is lazy so Tiptap (~350 KB) only loads when a user opens Compose.
+const pages: Record<string, Loader> = {
+  Login: () => import('./pages/Login'),
+  Mailbox: () => import('./pages/Mailbox'),
+  Thread: () => import('./pages/Thread'),
+  Compose: () => import('./pages/Compose'),
+}
 
 createInertiaApp({
-  resolve: (name) => pages[name]!,
+  resolve: async (name) => (await pages[name]!()).default,
   setup({ el, App, props }) {
     createRoot(el).render(<App {...props} />)
   },

@@ -16,7 +16,7 @@ export interface Attachment {
 }
 
 export interface AttachmentMeta {
-  storage_key: string
+  id: number
   filename: string
   content_type: string
   size: number
@@ -32,8 +32,10 @@ export interface Message {
   body_html: string | null
   read: boolean
   starred: boolean
+  status: 'pending' | 'sent' | 'failed'
   created_at: string
   attachments: Attachment[]
+  labels: Label[]
 }
 
 export interface ThreadSummary { id: number; subject: string }

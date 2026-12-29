@@ -1,3 +1,5 @@
+import logging
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,17 +12,22 @@ from core.auth import current_user
 from core.mailer import send_mail
 from core.validation import clean
 from core.ws_auth import make_ws_token
-from modules.realtime.service import broadcast_new_mail
 from models import Attachment, Label, Message, MessageLabel, Thread, User
+from modules.realtime.service import broadcast_new_mail
 
 from .module import mail
+log = logging.getLogger("fmail.mail")
+
+log = logging.getLogger("fmail.mail")
+
 from .service import (
     MAX_ATTACHMENT_SIZE,
+    cleanup_orphan_attachments,
+    cleanup_orphan_attachments,
     attachments_dir,
     delete_message_and_files,
     find_or_create_thread,
     labels_for,
-    link_attachments,
     list_messages,
     save_attachment_bytes,
     thread_messages,
@@ -34,6 +41,21 @@ def _int_param(value, default=1):
         return n if n >= 1 else default
     except (TypeError, ValueError):
         return default
+
+
+def _body_as_html(data: dict) -> str:
+    """Return the HTML body for prefill; wrap plain-text body when body_html is missing."""
+    html = data.get("body_html")
+    if html:
+        return html
+    text = (data.get("body") or "").strip()
+    if not text:
+        return "<p></p>"
+    # minimal escape so a re-render doesn't interpret typed markup as HTML
+    escaped = (
+        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    )
+    return f"<p>{escaped}</p>"
 
 
 async def _read_upload(file_obj) -> bytes:
@@ -62,7 +84,9 @@ async def mailbox(request: Request):
         folder = "inbox"
     search = request.query.get("q", "") or ""
     page = _int_param(request.query.get("page"), 1)
-    rows, total = await list_messages(user, folder, search, page)
+    label_raw = request.query.get("label", "")
+    label_id = int(label_raw) if label_raw.isdigit() else None
+    rows, total = await list_messages(user, folder, search, page, label_id=label_id)
     counts = await unread_counts(user)
     labels = await labels_for(user)
     return await inertia.render(
@@ -71,6 +95,7 @@ async def mailbox(request: Request):
             "me": user.email, "folder": folder, "messages": rows,
             "page": page, "total": total, "per_page": 50, "search": search,
             "counts": counts, "labels": labels, "ws_token": make_ws_token(user.id),
+            "active_label_id": label_id,
         },
         request,
     )
@@ -85,6 +110,8 @@ async def thread_page(request: Request, thread_id: int):
     thread = await Thread.get_or_none(id=thread_id, owner=user)
     if not thread:
         raise HTTPException(404, "Thread not found")
+    # Mark every unread message in this thread as read now that the user opened it.
+    await Message.filter(thread=thread, owner=user, read=False).update(read=True)
     rows = await thread_messages(user, thread)
     counts = await unread_counts(user)
     labels = await labels_for(user)
@@ -112,7 +139,18 @@ async def compose_page(request: Request):
     mode = "new"
     prefill = {"to": "", "subject": "", "body_html": "<p></p>", "draft_id": None}
 
-    if draft_id.isdigit():
+    # Check session prefill first (populated when a send fails) so the user's text
+    # isn't lost on a validation error.
+    from_session = request.session.pop("compose_prefill", None)
+    if from_session:
+        mode = "draft" if from_session.get("draft_id") else "new"
+        prefill = {
+            "to": from_session.get("to", ""),
+            "subject": from_session.get("subject", ""),
+            "body_html": from_session.get("body_html") or "<p></p>",
+            "draft_id": from_session.get("draft_id"),
+        }
+    elif draft_id.isdigit():
         msg = await Message.get_or_none(id=int(draft_id), owner=user, folder="draft")
         if msg:
             mode = "draft"
@@ -160,60 +198,131 @@ async def send(request: Request):
         return inertia.redirect(request, "/login")
     data = await request.json()
 
-    to = await User.get_or_none(email=clean(data, "to", 190).lower())
-    if not to:
-        return inertia.redirect(request, "/", errors={"to": "No user with that address"})
+    to_email = clean(data, "to", 190).lower()
+    if not to_email or "@" not in to_email:
+        return _compose_prefill_redirect(request, inertia, data,
+                                          errors={"to": "Enter a valid email address"})
+
+    # Local user lookup is optional — external addresses are allowed.
+    to = await User.get_or_none(email=to_email)
 
     subject = clean(data, "subject", 200)
     body_text = clean(data, "body", 20000)
     body_html = data.get("body_html")
     draft_id = data.get("draft_id")
-    attachments_meta = data.get("attachments") or []
+    attachment_ids_raw = data.get("attachment_ids") or []
 
     draft = None
     if draft_id:
         draft = await Message.get_or_none(id=int(draft_id), owner=user, folder="draft")
         if not draft:
-            return inertia.redirect(request, "/", errors={"to": "Draft not found"})
+            return _compose_prefill_redirect(request, inertia, data,
+                                              errors={"to": "Draft not found"}, drop_draft_id=True)
 
-    # Read attachment bytes for SMTP. If SMTP fails, draft survives and no messages are created.
-    smtp_attachments = []
-    for meta in attachments_meta:
-        key = meta.get("storage_key")
-        if not key:
-            continue
-        path = attachments_dir() / key
-        if path.exists():
-            smtp_attachments.append({
-                "filename": meta.get("filename", Path(key).name),
-                "content_bytes": path.read_bytes(),
-                "content_type": meta.get("content_type", "application/octet-stream"),
-            })
+    pending = []
+    for raw in attachment_ids_raw:
+        try:
+            aid = int(raw)
+        except (TypeError, ValueError):
+            return _compose_prefill_redirect(request, inertia, data,
+                                              errors={"attachments": "Invalid attachment reference"})
+        att = await Attachment.get_or_none(id=aid, owner=user, message=None)
+        if not att:
+            return _compose_prefill_redirect(request, inertia, data,
+                                              errors={"attachments": "Attachment not found or already used"})
+        pending.append(att)
 
-    await send_mail(
-        to=to.email, subject=subject, body_text=body_text,
-        body_html=body_html, attachments=smtp_attachments,
-    )
-
+    # Save FIRST (transaction), then attempt SMTP. A failed send leaves the record.
     now = datetime.now(timezone.utc)
     content = {
-        "sender": user.email, "recipient": to.email,
-        "subject": subject, "body": body_text, "body_html": body_html,
+        "sender": user.email,
+        "recipient": to_email,
+        "subject": subject,
+        "body": body_text,
+        "body_html": body_html,
     }
+    initial_status = "sent" if to else "pending"
+    inbox_msg = None
+    sent_msg = None
+
     async with in_transaction():
         if draft:
             await draft.delete()
-        thread_to = await find_or_create_thread(to, subject, now)
         thread_from = await find_or_create_thread(user, subject, now)
-        inbox_msg = await Message.create(owner=to, thread=thread_to, folder="inbox", **content)
-        sent_msg = await Message.create(owner=user, thread=thread_from, folder="sent", read=True, **content)
-        if attachments_meta:
-            await link_attachments(inbox_msg, attachments_meta)
-            await link_attachments(sent_msg, attachments_meta)
+        sent_msg = await Message.create(
+            owner=user, thread=thread_from, folder="sent", read=True,
+            status=initial_status, **content,
+        )
+        if to:
+            thread_to = await find_or_create_thread(to, subject, now)
+            inbox_msg = await Message.create(
+                owner=to, thread=thread_to, folder="inbox",
+                status="sent", **content,
+            )
 
-    await broadcast_new_mail(to.id)
+        for att in pending:
+            if inbox_msg:
+                att.message = inbox_msg
+                att.owner = to
+                await att.save()
+            await Attachment.create(
+                owner=user,
+                message=sent_msg,
+                filename=att.filename,
+                content_type=att.content_type,
+                size=att.size,
+                storage_key=att.storage_key,
+            )
+
+    # SMTP only for external recipients. Local delivery is already complete via DB.
+    smtp_ok = True
+    if not to:
+        smtp_attachments = []
+        for att in pending:
+            path = attachments_dir() / att.storage_key
+            if path.exists():
+                smtp_attachments.append({
+                    "filename": att.filename,
+                    "content_bytes": path.read_bytes(),
+                    "content_type": att.content_type,
+                })
+        try:
+            await send_mail(
+                to=to_email, subject=subject, body_text=body_text,
+                body_html=body_html, attachments=smtp_attachments,
+            )
+        except Exception:
+            log.exception("SMTP send failed")
+            smtp_ok = False
+
+    if smtp_ok and sent_msg and sent_msg.status == "pending":
+        sent_msg.status = "sent"
+        await sent_msg.save()
+    elif (not smtp_ok) and (not to) and sent_msg:
+        sent_msg.status = "failed"
+        await sent_msg.save()
+
+    if to:
+        await broadcast_new_mail(to.id)
+
+    try:
+        await cleanup_orphan_attachments()
+    except Exception:
+        log.exception("Orphan cleanup failed")
+
+    if (not smtp_ok) and (not to):
+        return inertia.redirect(request, "/", flash={"error": "Message saved but send failed"})
     return inertia.redirect(request, "/", flash={"success": "Message sent"})
 
+
+def _compose_prefill_redirect(request, inertia, data, errors, drop_draft_id=False):
+    request.session["compose_prefill"] = {
+        "to": clean(data, "to", 190).lower(),
+        "subject": clean(data, "subject", 200),
+        "body_html": _body_as_html(data),
+        "draft_id": None if drop_draft_id else data.get("draft_id"),
+    }
+    return inertia.redirect(request, "/compose", errors=errors)
 
 @mail.post("/drafts")
 async def save_draft(request: Request):
@@ -267,7 +376,22 @@ async def upload_attachment(request: Request):
     filename = getattr(file, "filename", None) or "unnamed"
     content_type = getattr(file, "content_type", None) or "application/octet-stream"
     meta = await save_attachment_bytes(filename, content_type, content)
-    return meta  # dict → 200 JSON
+
+    att = await Attachment.create(
+        owner=user,
+        message=None,
+        filename=meta["filename"],
+        content_type=meta["content_type"],
+        size=meta["size"],
+        storage_key=meta["storage_key"],
+    )
+    # Return only public metadata — storage_key stays server-side
+    return {
+        "id": att.id,
+        "filename": att.filename,
+        "content_type": att.content_type,
+        "size": att.size,
+    }
 
 
 @mail.get("/attachments/<int:attachment_id>")
@@ -276,7 +400,7 @@ async def download_attachment(request: Request, attachment_id: int):
     if not user:
         raise HTTPException(401, "Not authenticated")
     att = await Attachment.get_or_none(id=attachment_id)
-    if not att:
+    if not att or not att.message_id:
         raise HTTPException(404, "Attachment not found")
     msg = await Message.get_or_none(id=att.message_id)
     if not msg or msg.owner_id != user.id:
@@ -285,12 +409,15 @@ async def download_attachment(request: Request, attachment_id: int):
     if not path.exists():
         raise HTTPException(404, "File missing")
 
+    # Strip characters that could break or inject into Content-Disposition
+    safe_name = (
+        att.filename.replace("\\", "").replace('"', "")
+        .replace("\r", "").replace("\n", "")
+    )
     from flaxon.http import Response as FlaxonResponse
-    headers = {"Content-Disposition": f'attachment; filename="{att.filename}"'}
+    headers = {"Content-Disposition": f'attachment; filename="{safe_name}"'}
     return FlaxonResponse(
-        content=path.read_bytes(),
-        media_type=att.content_type,
-        headers=headers,
+        content=path.read_bytes(), media_type=att.content_type, headers=headers,
     )
 
 

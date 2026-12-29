@@ -73,3 +73,39 @@ async def test_cross_user_label_is_404(client: AsyncClient, second_client: Async
         headers=headers_b,
     )
     assert r.status_code == 404
+
+
+async def test_filter_by_label(client):
+    """GET /?label=<id> shows only messages with that label."""
+    headers = await _register(client, "lf-1@t.com")
+    with orm_bound():
+        from models import Label, Message, MessageLabel, User
+        user = await User.get(email="lf-1@t.com")
+        m1 = await Message.create(owner=user, folder="inbox", sender="a@x.com",
+                                  recipient="lf-1@t.com", subject="Labeled message", body="b1")
+        m2 = await Message.create(owner=user, folder="inbox", sender="b@x.com",
+                                  recipient="lf-1@t.com", subject="Unlabeled message", body="b2")
+        lbl = await Label.create(owner=user, name="Star", color="#f00")
+        await MessageLabel.create(message=m1, label=lbl)
+        lbl_id = lbl.id
+
+    r = await client.get(f"/?label={lbl_id}")
+    assert r.status_code == 200
+    assert "Labeled message" in r.text
+    assert "Unlabeled message" not in r.text
+
+
+async def test_filter_by_label_empty(client):
+    """A label with no messages returns an empty list."""
+    headers = await _register(client, "lf-2@t.com")
+    with orm_bound():
+        from models import Label, User
+        user = await User.get(email="lf-2@t.com")
+        lbl = await Label.create(owner=user, name="Empty", color="#00f")
+        lbl_id = lbl.id
+
+    r = await client.get(f"/?label={lbl_id}")
+    assert r.status_code == 200
+    from tests.helpers import page_props
+    props = page_props(r)
+    assert props.get("messages") == [], f"expected empty messages, got {props.get('messages')}"

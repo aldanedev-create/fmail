@@ -35,6 +35,12 @@ describe('Thread', () => {
     expect(screen.queryByText(/alert/)).not.toBeInTheDocument()
   })
 
+  it('renders Reply and Forward links', () => {
+    renderWithInertia(<Thread {...baseProps} />)
+    expect(screen.getByRole('link', { name: /^reply$/i })).toHaveAttribute('href', '/compose?reply=1')
+    expect(screen.getByRole('link', { name: /^forward$/i })).toHaveAttribute('href', '/compose?forward=1')
+  })
+
   it('renders attachments with download links', () => {
     const withAtt = {
       ...messageFixture,

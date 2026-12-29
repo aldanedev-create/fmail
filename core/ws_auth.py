@@ -17,7 +17,7 @@ def _jwt() -> JWT:
 
 
 def make_ws_token(user_id: int) -> str:
-    exp = datetime.now(timezone.utc) + timedelta(hours=1)
+    exp = datetime.now(timezone.utc) + timedelta(minutes=5)
     return _jwt().encode({"user_id": user_id, "exp": exp})
 
 

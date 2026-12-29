@@ -19,10 +19,22 @@ export function Pagination({ folder, search, page, total, perPage }: Props) {
     return `/?${params}`
   }
   return (
-    <nav aria-label="Pagination">
-      {page > 1 && <Link href={qs(page - 1)}>Prev</Link>}
-      <span data-testid="page-info">{page} / {pages}</span>
-      {page < pages && <Link href={qs(page + 1)}>Next</Link>}
+    <nav aria-label="Pagination" className="mt-3">
+      <ul className="pagination">
+        {page > 1 && (
+          <li className="page-item">
+            <Link className="page-link" href={qs(page - 1)}>Prev</Link>
+          </li>
+        )}
+        <li className="page-item disabled">
+          <span className="page-link" data-testid="page-info">{page} / {pages}</span>
+        </li>
+        {page < pages && (
+          <li className="page-item">
+            <Link className="page-link" href={qs(page + 1)}>Next</Link>
+          </li>
+        )}
+      </ul>
     </nav>
   )
 }

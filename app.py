@@ -1,12 +1,17 @@
-"""Application factory: settings, Inertia, static files, and module mounts.
-
-Run with: flaxon run app:app --reload   (or: uvicorn app:app --reload)
-"""
+"""Application factory: settings, Inertia, static files, and module mounts."""
 
 from flaxon import Flaxon
+from flaxon.middleware import (
+    BodyLimitMiddleware,
+    LoggingMiddleware,
+    TimeoutMiddleware,
+    TrustedHostsMiddleware,
+)
+from flaxon.websocket import WebSocketOriginMiddleware
 from flaxon_inertia import InertiaPlugin
 
 from core import app_setup
+from core.prod_checks import validate_production_settings
 from core.webhook_csrf import WebhookCsrfBypass
 from modules.accounts import module as accounts
 from modules.inbound import module as inbound
@@ -17,8 +22,21 @@ app = Flaxon.from_settings()
 settings = app.settings
 app_setup.set_app(app)
 
-# Must be registered BEFORE InertiaPlugin.init_app: the first middleware added
-# is the outermost, so this runs before the plugin's CSRFMiddleware.
+validate_production_settings(settings)
+
+# Middleware ordering: first added = outermost.
+if settings.WS_ALLOWED_ORIGINS:
+    app.add_middleware(WebSocketOriginMiddleware, allowed_origins=settings.WS_ALLOWED_ORIGINS)
+else:
+    app.add_middleware(WebSocketOriginMiddleware)
+
+if not settings.DEBUG:
+    app.add_middleware(TrustedHostsMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
+    app.add_middleware(BodyLimitMiddleware, max_size=12 * 1024 * 1024)  # 10 MB file + form overhead
+    app.add_middleware(TimeoutMiddleware, timeout=30)
+    app.add_middleware(LoggingMiddleware, log_headers=False, log_body=False)
+
+# Exempt /webhooks/* from Inertia CSRF. Must be before InertiaPlugin.init_app.
 app.add_middleware(
     WebhookCsrfBypass,
     secret_key=settings.SECRET_KEY,
