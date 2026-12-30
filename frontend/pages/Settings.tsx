@@ -89,7 +89,7 @@ export default function Settings({
   }
 
   return (
-    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
+    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash} teams={teams}>
       <div className="gm-settings">
         <h1 className="gm-settings-title">Settings</h1>
 
@@ -244,8 +244,7 @@ export default function Settings({
 
           {!gmail_configured && (
             <div role="alert" className="gm-settings-warning">
-              Gmail OAuth is not configured. Set <code>GOOGLE_CLIENT_ID</code> and{' '}
-              <code>GOOGLE_CLIENT_SECRET</code> in your environment.
+              Gmail connection is not enabled on this server.
             </div>
           )}
 

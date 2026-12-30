@@ -13,7 +13,12 @@ export function Pagination({ folder, search, page, total, perPage }: Props) {
   if (pages <= 1) return null
   const qs = (p: number) => {
     const params = new URLSearchParams()
-    params.set('folder', folder)
+    const current = new URLSearchParams(window.location.search)
+    const team = current.get('team')
+    const label = current.get('label')
+    if (team) params.set('team', team)
+    else if (label) params.set('label', label)
+    else params.set('folder', folder)
     if (search) params.set('q', search)
     params.set('page', String(p))
     return `/?${params}`

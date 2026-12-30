@@ -5,6 +5,7 @@ from flaxon.security import hash_password, verify_password
 from core import rate_limit
 from core.app_setup import get_inertia
 from core.auth import client_ip, sign_in
+from core.demo import is_demo_email
 from core.validation import clean
 from models import User
 
@@ -33,6 +34,8 @@ async def register(request: Request):
     email, password = clean(data, "email", 190).lower(), str(data.get("password", ""))
     if "@" not in email or not 8 <= len(password) <= 128:
         return inertia.redirect(request, "/login", errors={"email": "Use a valid email and 8+ characters"})
+    if is_demo_email(email):
+        return inertia.redirect(request, "/login", errors={"email": "That address is reserved"})
     if await User.exists(email=email):
         return inertia.redirect(request, "/login", errors={"email": "That email is taken"})
     user = await User.create(email=email, password_hash=hash_password(password))
@@ -65,7 +68,7 @@ async def login(request: Request):
 @accounts.post("/logout")
 async def logout(request: Request):
     request.session.clear()
-    return get_inertia().redirect(request, "/login")
+    return get_inertia().redirect(request, "/login", clear_history=True)
 
 # ---------- Demo login (recruiter-friendly) ----------
 
@@ -119,7 +122,7 @@ async def _seed_demo_state():
     personal = await Label.create(owner=demo, name="Personal", color="#2196f3")
 
     # Support team
-    team = await Team.create(owner=demo, name="Support", slug="support")
+    team = await Team.create(owner=demo, name="Support", slug="demo-support")
     await TeamMember.create(team=team, user=demo, role="owner")
     await TeamMember.create(team=team, user=support, role="member")
 
@@ -204,6 +207,9 @@ async def demo_login(request: Request):
     from core.app_setup import get_app
     if not getattr(get_app().settings, "DEMO_ENABLED", True):
         raise HTTPException(404, "Demo not available")
+    if not rate_limit.check(f"demo:ip:{client_ip(request)}", LOGIN_IP_LIMIT, WINDOW_SECONDS):
+        return inertia.redirect(request, "/login",
+                                errors={"email": "Too many demo sessions. Try again later."})
 
     from flaxon.db import in_transaction
     demo = await User.get_or_none(email=DEMO_EMAIL)

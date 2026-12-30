@@ -46,7 +46,7 @@ async def add_member(request: Request, slug: str):
     team = await Team.get_or_none(slug=slug)
     if not team:
         raise HTTPException(404, "Team not found")
-    if not is_owner(user, team):
+    if not await is_owner(user, team):
         raise HTTPException(403, "Only the team owner can add members")
     data = await request.json()
     email = (data.get("email") or "").strip().lower()[:190]
@@ -69,7 +69,7 @@ async def remove_member(request: Request, slug: str, user_id: int):
     team = await Team.get_or_none(slug=slug)
     if not team:
         raise HTTPException(404, "Team not found")
-    if not is_owner(user, team):
+    if not await is_owner(user, team):
         raise HTTPException(403, "Only the team owner can remove members")
     member = await TeamMember.get_or_none(team=team, user_id=user_id)
     if not member:
@@ -110,7 +110,7 @@ async def assign_message(request: Request, message_id: int, slug: str):
     team = await Team.get_or_none(slug=slug)
     if not team:
         raise HTTPException(404, "Team not found")
-    if not is_member(user, team):
+    if not await is_member(user, team):
         raise HTTPException(403, "You are not a member of that team")
     message.team = team
     await message.save()

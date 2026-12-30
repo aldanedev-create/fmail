@@ -1,6 +1,6 @@
 import { router, Link } from '@inertiajs/react'
 import { Mail, Menu, Search, LogOut } from 'lucide-react'
-import type { FormEvent, ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Counts, Label, TeamSummary } from '@/types/domain'
 import { Sidebar } from './Sidebar'
 
@@ -20,17 +20,26 @@ interface LayoutProps {
 export function Layout({
   me, folder, counts, labels = [], search = '', flash, activeLabelId = null, teams = [], activeTeamSlug = null, children,
 }: LayoutProps) {
+  const [menuOpen, setMenuOpen] = useState(false)
   const onSearch = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const input = e.currentTarget.elements.namedItem('q') as HTMLInputElement | null
     const q = input?.value ?? ''
-    router.visit(`/?folder=${folder}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+    const scope = activeTeamSlug
+      ? `team=${activeTeamSlug}`
+      : activeLabelId !== null
+        ? `label=${activeLabelId}`
+        : `folder=${folder}`
+    router.visit(`/?${scope}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
   }
 
   return (
     <div className="gm-app">
       <header className="gm-header">
-        <button type="button" className="gm-icon-btn" aria-label="Menu">
+        <button
+          type="button" className="gm-icon-btn gm-menu-btn" aria-label="Menu"
+          aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}
+        >
           <Menu size={20} />
         </button>
         <Link href="/" className="gm-logo">
@@ -63,9 +72,13 @@ export function Layout({
       )}
 
       <div className="gm-body">
-        <aside className="gm-sidebar">
+        <div
+          className={`gm-sidebar ${menuOpen ? 'gm-sidebar--open' : ''}`}
+          onClick={e => { if ((e.target as HTMLElement).closest('a')) setMenuOpen(false) }}
+        >
           <Sidebar folder={folder} counts={counts} labels={labels} activeLabelId={activeLabelId} teams={teams} activeTeamSlug={activeTeamSlug} />
-        </aside>
+        </div>
+        {menuOpen && <div className="gm-scrim" onClick={() => setMenuOpen(false)} />}
         <main className="gm-main">{children}</main>
       </div>
     </div>

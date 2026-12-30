@@ -1255,3 +1255,41 @@ input.gm-label-row-name:focus {
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
+
+/* ---- Layout fixes ---- */
+.gm-menu-btn { display: none; }
+.gm-login-tagline, .gm-login-hint { text-align: center; color: var(--gm-text-muted); }
+.gm-login-tagline { margin: -12px 0 20px; }
+.gm-login-hint { font-size: 12px; margin: 8px 0 20px; }
+.gm-login-stack { margin: 24px 0 0; }
+.gm-thread-toolbar, .gm-thread-actions { flex-wrap: wrap; }
+.gm-thread-subject { min-width: 200px; white-space: normal; }
+.gm-compose-modal .gm-compose-form { overflow-y: auto; }
+.gm-row-content { height: 100%; }
+@media (hover: none) { .gm-row-action { opacity: 1; } }
+
+@media (max-width: 700px) {
+  .gm-menu-btn { display: inline-flex; }
+  .gm-logo span { display: none; }
+  .gm-header { gap: 4px; padding: 8px; }
+  .gm-body { padding: 0; }
+  .gm-main { border-radius: 0; }
+  .gm-sidebar {
+    display: none; position: fixed; top: var(--gm-header-h); bottom: 0; left: 0;
+    width: 260px; background: var(--gm-bg); z-index: 300; box-shadow: var(--gm-shadow);
+  }
+  .gm-sidebar--open { display: block; }
+  .gm-sidebar .gm-nav-label, .gm-sidebar .gm-compose-btn span { display: inline; }
+  .gm-sidebar .gm-labels { display: block; }
+  .gm-sidebar .gm-compose-btn { border-radius: 16px; padding: 12px 20px; margin: 8px; }
+  .gm-scrim { position: fixed; inset: var(--gm-header-h) 0 0; background: rgba(0,0,0,.35); z-index: 250; }
+  .gm-row { height: auto; min-height: 60px; padding: 6px 8px; }
+  .gm-row-content { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; }
+  .gm-row-sender { width: auto; }
+  .gm-settings, .gm-labels-page { padding: 16px; }
+  .gm-settings-row, .gm-gmail-row, .gm-team-create-form, .gm-team-add-member { flex-wrap: wrap; }
+  .gm-compose-modal { inset: var(--gm-header-h) 0 0 0; width: auto; max-width: none; max-height: none; border-radius: 0; }
+}
+
+ul.gm-nav, .gm-nav ul { list-style: none; padding: 0; margin: 0; }
+.gm-thread-msg-content > p { white-space: pre-wrap; }

@@ -66,7 +66,7 @@ async def test_add_member_requires_owner(client: AsyncClient, second_client: Asy
 
 async def test_team_inbox_visible_to_members(client: AsyncClient, second_client: AsyncClient):
     headers_a = await _register(client, "team-4a@t.com")
-    headers_b = await _register(client, "team-4b@t.com")
+    headers_b = await _register(second_client, "team-4b@t.com")
 
     await client.post("/teams", json={"name": "Helpdesk"}, headers=headers_a)
     await client.post("/teams/helpdesk/members", json={"email": "team-4b@t.com"}, headers=headers_a)
@@ -147,7 +147,7 @@ async def test_unassign_removes_from_team(client: AsyncClient):
 
 async def test_team_member_can_star_team_message(client: AsyncClient, second_client: AsyncClient):
     headers_a = await _register(client, "team-8a@t.com")
-    headers_b = await _register(client, "team-8b@t.com")
+    headers_b = await _register(second_client, "team-8b@t.com")
     await client.post("/teams", json={"name": "Shared"}, headers=headers_a)
     await client.post("/teams/shared/members", json={"email": "team-8b@t.com"}, headers=headers_a)
 
@@ -209,3 +209,14 @@ async def test_non_member_cannot_view_team_thread(client: AsyncClient, second_cl
 
     r = await second_client.get(f"/threads/{thread_id}")
     assert r.status_code == 404
+
+
+async def test_outsider_cannot_add_themselves(client: AsyncClient, second_client: AsyncClient):
+    owner = await _register(client, "team-11a@t.com")
+    intruder = await _register(second_client, "team-11b@t.com")
+    await client.post("/teams", json={"name": "Vault"}, headers=owner)
+
+    r = await second_client.post(
+        "/teams/vault/members", json={"email": "team-11b@t.com"}, headers=intruder
+    )
+    assert r.status_code == 403

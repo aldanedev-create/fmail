@@ -1,5 +1,5 @@
-import { router } from '@inertiajs/react'
-import { Star, Trash2, Paperclip, Flag, AlertTriangle } from 'lucide-react'
+import { Link, router } from '@inertiajs/react'
+import { Star, Trash2, RotateCcw, XCircle, Paperclip, Flag, AlertTriangle } from 'lucide-react'
 import type { Message } from '@/types/domain'
 
 interface Props {
@@ -11,6 +11,9 @@ function formatTime(iso: string): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const now = new Date()
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  }
   const sameYear = d.getFullYear() === now.getFullYear()
   if (sameYear) return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -43,7 +46,7 @@ export function MessageRow({ message, folder }: Props) {
         <Flag size={14} className="gm-row-icon gm-row-important" aria-label="Important" />
       )}
 
-      <a href={href} className="gm-row-content">
+      <Link href={href} className="gm-row-content">
         <span className="gm-row-sender">{senderLabel}</span>
         <span className="gm-row-inner">
           <span className="gm-row-subject">
@@ -56,7 +59,7 @@ export function MessageRow({ message, folder }: Props) {
           </span>
           <span className="gm-row-snippet"> - {message.body.slice(0, 120)}</span>
         </span>
-      </a>
+      </Link>
 
       {message.attachments.length > 0 && (
         <Paperclip size={16} className="gm-row-icon" aria-label="Has attachments" />
@@ -67,7 +70,19 @@ export function MessageRow({ message, folder }: Props) {
 
       <span className="gm-row-time">{formatTime(message.created_at)}</span>
 
-      {isSpam ? (
+      {folder === 'trash' ? (
+        <>
+          <button type="button" aria-label="Restore" title="Restore" className="gm-row-action" onClick={() => act('restore')}>
+            <RotateCcw size={16} />
+          </button>
+          <button
+            type="button" aria-label="Delete forever" title="Delete forever" className="gm-row-action"
+            onClick={() => { if (window.confirm('Delete this message permanently?')) act('delete') }}
+          >
+            <XCircle size={16} />
+          </button>
+        </>
+      ) : isSpam ? (
         <button
           type="button" aria-label="Not spam" className="gm-row-action"
           onClick={() => act('notspam')}

@@ -1,5 +1,5 @@
 flaxon[standard]>=0.4.0,<0.5
-flaxon-inertia>=2.0.0,<3
+flaxon-inertia>=2.1.0,<3
 nh3>=0.2
 google-api-python-client>=2
 google-auth-oauthlib>=1

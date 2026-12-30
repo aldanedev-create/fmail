@@ -52,7 +52,7 @@ export default function Thread({ me, thread, messages, counts, labels, flash, fo
 
 
   return (
-    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
+    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash} teams={teams}>
       <div className="gm-thread">
         <div className="gm-thread-toolbar">
           <Link href="/" className="gm-icon-btn" aria-label="Back to inbox">

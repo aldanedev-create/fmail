@@ -1,10 +1,10 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import DOMPurify from 'dompurify'
-import { Minimize2, Bold, Italic, List, Paperclip, X, Send } from 'lucide-react'
+import { Bold, Italic, List, Paperclip, X, Send } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
-import type { AttachmentMeta, Counts, Label } from '@/types/domain'
+import type { AttachmentMeta, Counts, Label, TeamSummary } from '@/types/domain'
 import type { SharedProps } from '@/types/inertia'
 import { Layout } from '@/components/Layout'
 import { AttachmentDropzone } from '@/components/AttachmentDropzone'
@@ -16,6 +16,7 @@ interface ComposeProps extends SharedProps {
   counts: Counts
   labels: Label[]
   folder: string
+  teams?: TeamSummary[]
 }
 
 function htmlToText(html: string): string {
@@ -40,7 +41,7 @@ async function uploadFile(file: File): Promise<AttachmentMeta> {
   return await res.json()
 }
 
-export default function Compose({ me, mode, prefill, counts, labels, errors, flash, folder }: ComposeProps) {
+export default function Compose({ me, mode, prefill, counts, labels, errors, flash, folder, teams }: ComposeProps) {
   const form = useForm<{ to: string; subject: string }>({ to: prefill.to, subject: prefill.subject })
   const [draftId] = useState<number | null>(prefill.draft_id)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
@@ -91,13 +92,15 @@ export default function Compose({ me, mode, prefill, counts, labels, errors, fla
   }
 
   return (
-    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
+    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash} teams={teams}>
       <div className="gm-compose-modal">
         <div className="gm-compose-header">
-          <h1 className="gm-compose-title">Compose ({mode})</h1>
-          <button type="button" className="gm-icon-btn" aria-label="Minimize">
-            <Minimize2 size={18} />
-          </button>
+          <h1 className="gm-compose-title">
+            {{ new: 'New message', reply: 'Reply', forward: 'Forward', draft: 'Draft' }[mode]}
+          </h1>
+          <Link href="/" className="gm-icon-btn" aria-label="Close">
+            <X size={18} />
+          </Link>
         </div>
 
         <form onSubmit={submit} className="gm-compose-form">
@@ -153,7 +156,7 @@ export default function Compose({ me, mode, prefill, counts, labels, errors, fla
                 <li key={a.id} className="gm-attach-item">
                   <span className="d-flex align-items-center gap-2">
                     <Paperclip size={14} /> {a.filename}
-                    <span className="text-muted small">({a.size} bytes)</span>
+                    <span className="text-muted small">({a.size < 1024 ? `${a.size} B` : a.size < 1048576 ? `${Math.round(a.size / 1024)} KB` : `${(a.size / 1048576).toFixed(1)} MB`})</span>
                   </span>
                   <button
                     type="button"

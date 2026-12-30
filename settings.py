@@ -11,6 +11,8 @@ IS_PRODUCTION = ENVIRONMENT == "production"
 PROJECT_NAME = "mail"
 DEBUG = env.bool("FLAXON_DEBUG", default=False)
 SECRET_KEY = env.str("FLAXON_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError("FLAXON_SECRET_KEY is not set. See the Quick start in README.md.")
 ALLOWED_HOSTS = env.list("FLAXON_ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "testserver"])
 DATABASE_URL = env.str("DATABASE_URL", default=f"sqlite://{BASE_DIR / 'data' / 'app.sqlite3'}")
 TIME_ZONE = "UTC"
@@ -46,6 +48,9 @@ GOOGLE_CLIENT_ID = env.str("GOOGLE_CLIENT_ID", default="")
 GOOGLE_CLIENT_SECRET = env.str("GOOGLE_CLIENT_SECRET", default="")
 GOOGLE_REDIRECT_URI = env.str("GOOGLE_REDIRECT_URI", default="http://localhost:8000/auth/google/callback")
 GMAIL_SYNC_ENABLED = env.bool("GMAIL_SYNC_ENABLED", default=False)
+
+# Set only behind a reverse proxy that appends X-Forwarded-For.
+TRUST_PROXY = env.bool("TRUST_PROXY", default=False)
 
 # Public "Try the demo" button. Disable for real deployments.
 DEMO_ENABLED = env.bool("DEMO_ENABLED", default=True)

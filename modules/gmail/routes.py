@@ -3,6 +3,7 @@ from flaxon.exceptions import HTTPException
 
 from core.app_setup import get_app, get_inertia
 from core.auth import current_user
+from core.demo import is_demo_email
 from models import GmailAccount
 from modules.gmail import oauth
 
@@ -20,6 +21,10 @@ async def connect_gmail(request: Request):
     user = await current_user(request)
     if not user:
         return get_inertia().redirect(request, "/login")
+    if is_demo_email(user.email):
+        return get_inertia().redirect(
+            request, "/settings", flash={"error": "Gmail cannot be connected to the demo account"}
+        )
 
     state = oauth.generate_state()
     request.session[STATE_KEY] = state
@@ -55,7 +60,7 @@ async def gmail_callback(request: Request):
         tokens = await oauth.exchange_code_for_tokens(code)
         gmail_email = await oauth.fetch_user_email(tokens["access_token"])
     except Exception as exc:  # noqa: BLE001
-        return inertia.redirect(request, "/settings", flash={"error": f"Gmail connect failed: {exc}"})
+        return inertia.redirect(request, "/settings", flash={"error": "Gmail connect failed. Please try again."})
 
     await GmailAccount.update_or_create(
         defaults={
@@ -100,7 +105,7 @@ async def sync_gmail(request: Request, account_id: int):
         from modules.gmail.sync import sync_account
         stats = await sync_account(account)
     except Exception as exc:  # noqa: BLE001
-        return inertia.redirect(request, "/settings", flash={"error": f"Sync failed: {exc}"})
+        return inertia.redirect(request, "/settings", flash={"error": "Sync failed. Please try again."})
 
     return inertia.redirect(
         request, "/settings",

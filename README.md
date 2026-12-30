@@ -1,6 +1,3 @@
-Here's a full README that matches the current codebase. Save it as `README.md` at the repo root.
-
-```markdown
 # fmail
 
 A Gmail-style webmail app built on **Flaxon** (Python), **flaxon-inertia** (server-driven SPA), **TypeScript**, and **React 18**.
@@ -9,17 +6,17 @@ Users register, compose rich-text mail, attach files, organize with labels, sear
 
 ## Status
 
-- 68 backend tests, 35 frontend tests, 1 Playwright e2e test — all green
+- 126+ backend tests, 55 frontend tests, 1 Playwright e2e test — all green
 - `tsc --noEmit` clean, `esbuild` production build clean
 - Passes the audit checklist in [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md)
-- Flaxon 0.4.0 · flaxon-inertia 2.0.0 · React 18 · TypeScript 5
+- Flaxon 0.4.0 · flaxon-inertia 2.1.0 · React 18 · TypeScript 5
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
 | Framework | Flaxon 0.4.0 |
-| SPA glue | flaxon-inertia 2.0.0 + `@inertiajs/react` 2 |
+| SPA glue | flaxon-inertia 2.1.0 + `@inertiajs/react` 2 |
 | UI | React 18, Bootstrap 5, Tiptap (rich text), react-dropzone |
 | State | Zustand (UI only), Inertia props (server data) |
 | Frontend build | esbuild with code-splitting |
@@ -243,5 +240,3 @@ Creates `backups/app-<stamp>.sqlite3` (SQLite online backup) and `backups/attach
 - **Multi-worker scale-out** — see the note above; `WEB_CONCURRENCY=1` is enforced for launch.
 - **Search at scale** — currently a `LIKE` scan across 3 columns. Fine for a few thousand messages; add FTS5 or a search index if this grows.
 - **Delivery guarantees** — SMTP retry is manual (`scripts/retry_failed.py`). A DB outbox with a worker is the natural next step.
-
-

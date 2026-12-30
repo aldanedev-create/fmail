@@ -50,6 +50,7 @@ app_setup.set_inertia(
     InertiaPlugin(
         root_template=str(settings.BASE_DIR / "templates" / "app.html"),
         asset_version="1",
+        encrypt_history=True,
         csrf_secret=settings.SECRET_KEY,
         secure_cookies=not settings.DEBUG,
     ).init_app(app)

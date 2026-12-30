@@ -45,5 +45,9 @@ services:
         value: "0"
       - key: WS_ALLOWED_ORIGINS
         value: https://fmail.onrender.com
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DEMO_ENABLED
+        value: "1"
       - key: WEB_CONCURRENCY
         value: "1"

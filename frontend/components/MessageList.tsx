@@ -16,6 +16,7 @@ export function MessageList({ messages, folder, search, page, total, perPage }: 
     return (
       <div className="gm-empty">
         <p role="status">No messages.</p>
+        <p className="small">{search ? 'Try a different search.' : 'Nothing here yet.'}</p>
       </div>
     )
   }

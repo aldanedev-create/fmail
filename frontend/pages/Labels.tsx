@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react'
 import { Plus, Pencil, Trash2, Save, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import type { Counts, Label } from '@/types/domain'
+import type { Counts, Label, TeamSummary } from '@/types/domain'
 import type { SharedProps } from '@/types/inertia'
 import { Layout } from '@/components/Layout'
 
@@ -10,6 +10,7 @@ interface LabelsProps extends SharedProps {
   folder: string
   counts: Counts
   labels: Array<Label & { message_count?: number }>
+  teams?: TeamSummary[]
 }
 
 interface RowProps {
@@ -95,7 +96,7 @@ function LabelRow({ label }: RowProps) {
   )
 }
 
-export default function Labels({ me, folder, counts, labels, flash }: LabelsProps) {
+export default function Labels({ me, folder, counts, labels, flash, teams }: LabelsProps) {
   const [showNew, setShowNew] = useState(false)
   const form = useForm<{ name: string; color: string }>({ name: '', color: '#1a73e8' })
 
@@ -110,7 +111,7 @@ export default function Labels({ me, folder, counts, labels, flash }: LabelsProp
   }
 
   return (
-    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
+    <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash} teams={teams}>
       <div className="gm-labels-page" data-testid="labels-page">
         <div className="gm-labels-page-head">
           <h1 className="gm-settings-title">Labels</h1>

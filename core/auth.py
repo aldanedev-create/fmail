@@ -22,9 +22,10 @@ async def sign_in(request: Request, user_id: int) -> None:
 
 def client_ip(request: Request) -> str:
     """Best-effort client IP for rate limiting keys."""
+    # The header is client-controlled unless a trusted proxy appends to it.
     forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    if forwarded and app_setup.get_app().settings.TRUST_PROXY:
+        return forwarded.split(",")[-1].strip()
     client = getattr(request, "client", None)
     host = getattr(client, "host", None)
     if host:

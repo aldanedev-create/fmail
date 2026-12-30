@@ -9,6 +9,7 @@ from flaxon.exceptions import HTTPException
 
 from core.app_setup import get_app, get_inertia
 from core.auth import current_user
+from core.demo import is_demo_email
 from core.mailer import send_mail
 from core.validation import clean
 from core.ws_auth import make_ws_token
@@ -61,7 +62,7 @@ def _body_as_html(data: dict) -> str:
     escaped = (
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     )
-    return f"<p>{escaped}</p>"
+    return "<p>" + escaped.replace("\n", "<br>") + "</p>"
 
 
 async def _signature_html_for(user) -> str:
@@ -85,6 +86,16 @@ async def _read_upload(file_obj) -> bytes:
     if hasattr(file_obj, "body"):
         return file_obj.body
     raise HTTPException(400, "Cannot read uploaded file")
+
+
+async def _readable_message(user, message_id: int):
+    from modules.teams.service import can_access_message
+    message = await Message.get_or_none(id=message_id)
+    return message if message and await can_access_message(user, message) else None
+
+
+def _quote(text: str) -> str:
+    return f"<blockquote>{_body_as_html({'body': text})}</blockquote>"
 
 
 @mail.get("/")
@@ -163,9 +174,7 @@ async def thread_page(request: Request, thread_id: int):
             raise HTTPException(404, "Thread not found")
 
     # Mark readable messages as read
-    team_ids = [tm.team_id for tm in await TeamMember.filter(user=user).all()]
-    if team_ids:
-        await Message.filter(thread=thread, owner=user, read=False).update(read=True)
+    await Message.filter(thread=thread, owner=user, read=False).update(read=True)
 
     rows = await thread_messages(user, thread)
     counts = await unread_counts(user)
@@ -228,22 +237,22 @@ async def compose_page(request: Request):
                 "draft_id": msg.id,
             }
     elif reply_id.isdigit():
-        msg = await Message.get_or_none(id=int(reply_id), owner=user)
+        msg = await _readable_message(user, int(reply_id))
         if msg:
             mode = "reply"
             subj = msg.subject if msg.subject.lower().startswith("re:") else f"Re: {msg.subject}"
             prefill = {
                 "to": msg.sender, "subject": subj,
-                "body_html": f"<blockquote>{msg.body}</blockquote>", "draft_id": None,
+                "body_html": _quote(msg.body), "draft_id": None,
             }
     elif forward_id.isdigit():
-        msg = await Message.get_or_none(id=int(forward_id), owner=user)
+        msg = await _readable_message(user, int(forward_id))
         if msg:
             mode = "forward"
             subj = msg.subject if msg.subject.lower().startswith("fwd:") else f"Fwd: {msg.subject}"
             prefill = {
                 "to": "", "subject": subj,
-                "body_html": f"<blockquote>{msg.body}</blockquote>", "draft_id": None,
+                "body_html": _quote(msg.body), "draft_id": None,
             }
 
     # Team context — attach to prefill so send can set team on the sent copy
@@ -271,6 +280,7 @@ async def compose_page(request: Request):
         {
             "me": user.email, "mode": mode, "prefill": prefill,
             "counts": counts, "labels": labels, "folder": "compose",
+            "teams": await _teams_prop(user),
         },
         request,
     )
@@ -290,6 +300,11 @@ async def send(request: Request):
                                           errors={"to": "Enter a valid email address"})
 
     to = await User.get_or_none(email=to_email)
+    if to is None and is_demo_email(user.email):
+        return _compose_prefill_redirect(
+            request, inertia, data,
+            errors={"to": "The demo can only email support@fmail.local"},
+        )
 
     subject = clean(data, "subject", 200)
     body_text = clean(data, "body", 20000)
@@ -500,7 +515,8 @@ async def download_attachment(request: Request, attachment_id: int):
     if not att or not att.message_id:
         raise HTTPException(404, "Attachment not found")
     msg = await Message.get_or_none(id=att.message_id)
-    if not msg or msg.owner_id != user.id:
+    from modules.teams.service import can_access_message
+    if not msg or not await can_access_message(user, msg):
         raise HTTPException(404, "Attachment not found")
     path = attachments_dir() / att.storage_key
     if not path.exists():
@@ -529,50 +545,35 @@ async def update(request: Request, message_id: int, action: str):
     if not message or not await can_access_message(user, message):
         raise HTTPException(404, "Message not found")
 
-    folder = request.query.get("folder", "inbox")
-    safe_folder = folder if folder in {"sent", "starred", "trash", "spam", "important", "all"} else "inbox"
-
     if action == "read":
         message.read = True
-        await message.save()
     elif action == "star":
         message.starred = not message.starred
-        await message.save()
-    elif action == "trash":
-        if message.folder != "trash":
-            message.previous_folder = message.folder
-        message.folder = "trash"
-        await message.save()
-        safe_folder = "inbox"
-    elif action == "restore":
-        if message.folder == "trash":
-            message.folder = message.previous_folder or "inbox"
-            message.previous_folder = None
-            await message.save()
-        safe_folder = "trash"
-    elif action == "delete":
-        await delete_message_and_files(message)
-        safe_folder = "trash"
-    elif action == "spam":
-        if message.folder != "spam":
-            message.previous_folder = message.folder
-        message.folder = "spam"
-        await message.save()
-        safe_folder = "inbox"
-    elif action == "notspam":
-        if message.folder == "spam":
-            message.folder = message.previous_folder or "inbox"
-            message.previous_folder = None
-            await message.save()
-        safe_folder = "spam"
     elif action == "important":
         message.important = not message.important
-        await message.save()
-        # safe_folder unchanged — stay on the current view
+    elif action in ("trash", "spam"):
+        if message.folder != action:
+            message.previous_folder = message.folder
+        message.folder = action
+    elif action in ("restore", "notspam"):
+        if message.folder == ("trash" if action == "restore" else "spam"):
+            message.folder = message.previous_folder or "inbox"
+            message.previous_folder = None
+    elif action == "delete":
+        if message.owner_id != user.id:
+            raise HTTPException(403, "Only the mailbox owner can delete this permanently")
+        await delete_message_and_files(message)
     else:
         raise HTTPException(404, "Unknown action")
 
-    return inertia.redirect(request, f"/?folder={safe_folder}")
+    if action != "delete":
+        await message.save()
+
+    # Moving a message out of an open thread returns to the inbox.
+    referer = request.headers.get("referer") or ""
+    if "/threads/" in referer and action in ("trash", "spam", "delete"):
+        return inertia.redirect(request, "/")
+    return inertia.back(request)
 
 
 @mail.get("/labels")
@@ -595,6 +596,7 @@ async def labels_page(request: Request):
             "counts": counts,
             "labels": labels,
             "ws_token": make_ws_token(user.id),
+            "teams": await _teams_prop(user),
         },
         request,
     )
@@ -609,10 +611,10 @@ async def create_label(request: Request):
     data = await request.json()
     name = clean(data, "name", 60)
     if not name:
-        return inertia.redirect(request, "/", errors={"name": "Label name required"})
+        return inertia.back(request, errors={"name": "Label name required"})
     color = clean(data, "color", 7) or "#6b7280"
     await Label.create(owner=user, name=name, color=color)
-    return inertia.redirect(request, "/", flash={"success": "Label created"})
+    return inertia.back(request, flash={"success": "Label created"})
 
 
 @mail.post("/labels/<int:label_id>")
@@ -671,4 +673,4 @@ async def toggle_label(request: Request, message_id: int):
     else:
         if not existing:
             await MessageLabel.create(message=message, label=label)
-    return inertia.redirect(request, "/")
+    return inertia.back(request)

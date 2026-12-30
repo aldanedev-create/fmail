@@ -11,7 +11,7 @@ describe('Sidebar', () => {
     expect(screen.getByTestId('count-inbox')).toHaveTextContent('3')
     expect(screen.getByTestId('count-starred')).toHaveTextContent('1')
     expect(screen.getByTestId('count-sent')).toHaveTextContent('2')
-    expect(screen.getByTestId('count-trash')).toHaveTextContent('0')
+    expect(screen.getByTestId('count-trash')).toBeEmptyDOMElement()
   })
 
   it('renders Important, All Mail, and Spam links', () => {

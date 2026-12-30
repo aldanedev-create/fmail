@@ -17,6 +17,14 @@ export default function Login({ errors }: Props) {
         <div className="gm-login-logo">
           <Mail size={32} /> <span>fmail</span>
         </div>
+        <p className="gm-login-tagline">A full-stack webmail app with team inboxes and live updates.</p>
+        <button
+          type="button" className="gm-btn gm-btn-primary gm-btn-wide"
+          onClick={() => router.post('/demo-login')}
+        >
+          Try the demo
+        </button>
+        <p className="gm-login-hint">One click, no sign-up, sample mail included.</p>
         <h1 className="gm-login-title">Sign in</h1>
         <form onSubmit={e => { e.preventDefault(); form.post('/login') }}>
           {errors.email && <div role="alert" className="gm-login-error">{errors.email}</div>}
@@ -40,16 +48,10 @@ export default function Login({ errors }: Props) {
             </button>
           </div>
         </form>
-        <div className="gm-login-demo">
-          <span>Just looking?</span>
-          <button
-            type="button"
-            className="gm-btn gm-btn-primary gm-btn-wide"
-            onClick={() => router.post('/demo-login')}
-          >
-            Try the demo
-          </button>
-        </div>
+        <p className="gm-login-hint gm-login-stack">
+          Built with Flaxon, flaxon-inertia, React and TypeScript.{' '}
+          <a href="https://github.com/aldanedev-create/fmail" target="_blank" rel="noreferrer">View source</a>
+        </p>
       </div>
     </div>
   )

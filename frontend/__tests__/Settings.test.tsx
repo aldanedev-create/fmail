@@ -68,7 +68,7 @@ describe('Settings', () => {
 
   it('shows warning when OAuth is not configured', () => {
     renderWithInertia(<Settings {...baseProps} gmail_configured={false} />)
-    expect(screen.getByRole('alert')).toHaveTextContent(/not configured/i)
+    expect(screen.getByRole('alert')).toHaveTextContent(/not enabled/i)
   })
 
   it('shows connected Gmail account with disconnect button', () => {

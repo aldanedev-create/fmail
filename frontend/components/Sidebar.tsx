@@ -58,7 +58,7 @@ export function Sidebar({
                 >
                   <Icon size={18} />
                   <span className="gm-nav-label">{label}</span>
-                  <span data-testid={`count-${f}`} className="gm-nav-count">{counts[f]}</span>
+                  <span data-testid={`count-${f}`} className="gm-nav-count">{counts[f] || ''}</span>
                 </Link>
                 {i === 4 && (
                   <Link

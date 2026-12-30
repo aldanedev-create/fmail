@@ -18,7 +18,7 @@ const baseProps = {
 describe('Compose', () => {
   it('renders the mode heading', () => {
     renderWithInertia(<Compose {...baseProps} />)
-    expect(screen.getByRole('heading', { name: /compose \(reply\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^reply$/i })).toBeInTheDocument()
   })
 
   it('prefills To and Subject', () => {
@@ -57,6 +57,6 @@ describe('Compose', () => {
         prefill={{ to: '', subject: 'D', body_html: '<p>d</p>', draft_id: 42 }}
       />,
     )
-    expect(screen.getByRole('heading', { name: /compose \(draft\)/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^draft$/i })).toBeInTheDocument()
   })
 })
