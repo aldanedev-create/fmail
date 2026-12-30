@@ -13,11 +13,15 @@ interface Props {
 
 export function MessageList({ messages, folder, search, page, total, perPage }: Props) {
   if (messages.length === 0) {
-    return <p role="status" className="text-muted">No messages.</p>
+    return (
+      <div className="gm-empty">
+        <p role="status">No messages.</p>
+      </div>
+    )
   }
   return (
     <>
-      <ul aria-label="Messages" className="list-group">
+      <ul aria-label="Messages" className="gm-msg-list">
         {messages.map(m => (
           <MessageRow key={m.id} message={m} folder={folder} />
         ))}

@@ -3,7 +3,7 @@ import type { Counts, Message, User } from '@/types/domain'
 export const userFixture: User = { id: 1, email: 'me@example.com' }
 
 export const countsFixture: Counts = {
-  inbox: 3, starred: 1, sent: 2, trash: 0, draft: 0,
+  inbox: 3, starred: 1, important: 1, sent: 2, trash: 0, draft: 0, spam: 0,
 }
 
 export const messageFixture: Message = {
@@ -16,6 +16,8 @@ export const messageFixture: Message = {
   body_html: null,
   read: false,
   starred: false,
+  important: false,
+  folder: 'inbox',
   status: 'sent',
   created_at: '2025-01-01T00:00:00Z',
   attachments: [],

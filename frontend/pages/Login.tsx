@@ -1,4 +1,5 @@
-import { useForm } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
+import { Mail } from 'lucide-react'
 import type { ChangeEvent } from 'react'
 import type { SharedProps } from '@/types/inertia'
 
@@ -11,27 +12,43 @@ export default function Login({ errors }: Props) {
     onChange: (e: ChangeEvent<HTMLInputElement>) => form.setData(key, e.target.value),
   })
   return (
-    <div className="container" style={{ maxWidth: 420, marginTop: '3rem' }}>
-      <div className="card shadow-sm">
-        <div className="card-body">
-          <h1 className="h4 card-title mb-3">Sign in</h1>
-          <form onSubmit={e => { e.preventDefault(); form.post('/login') }}>
-            {errors.email && <div role="alert" className="alert alert-danger py-2 small">{errors.email}</div>}
-            <div className="mb-3">
-              <label className="form-label small text-muted">Email</label>
-              <input type="email" aria-label="Email" className="form-control" {...field('email')} />
-            </div>
-            <div className="mb-3">
-              <label className="form-label small text-muted">Password</label>
-              <input type="password" aria-label="Password" className="form-control" {...field('password')} />
-            </div>
-            <div className="d-flex justify-content-between align-items-center">
-              <button className="btn btn-primary" disabled={form.processing}>Sign in</button>
-              <button type="button" className="btn btn-link p-0" onClick={() => form.post('/register')}>
-                Create account
-              </button>
-            </div>
-          </form>
+    <div className="gm-login">
+      <div className="gm-login-card">
+        <div className="gm-login-logo">
+          <Mail size={32} /> <span>fmail</span>
+        </div>
+        <h1 className="gm-login-title">Sign in</h1>
+        <form onSubmit={e => { e.preventDefault(); form.post('/login') }}>
+          {errors.email && <div role="alert" className="gm-login-error">{errors.email}</div>}
+          <input
+            type="email" aria-label="Email" className="gm-login-input"
+            placeholder="Email" autoComplete="username" {...field('email')}
+          />
+          <input
+            type="password" aria-label="Password" className="gm-login-input"
+            placeholder="Password" autoComplete="current-password" {...field('password')}
+          />
+          <div className="gm-login-actions">
+            <button
+              type="button" className="gm-btn gm-btn-ghost"
+              onClick={() => form.post('/register')}
+            >
+              Create account
+            </button>
+            <button className="gm-btn gm-btn-primary" disabled={form.processing}>
+              Sign in
+            </button>
+          </div>
+        </form>
+        <div className="gm-login-demo">
+          <span>Just looking?</span>
+          <button
+            type="button"
+            className="gm-btn gm-btn-primary gm-btn-wide"
+            onClick={() => router.post('/demo-login')}
+          >
+            Try the demo
+          </button>
         </div>
       </div>
     </div>

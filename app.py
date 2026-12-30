@@ -15,7 +15,10 @@ from core.prod_checks import validate_production_settings
 from core.webhook_csrf import WebhookCsrfBypass
 from modules.accounts import module as accounts
 from modules.inbound import module as inbound
+from modules.gmail import module as gmail_module
 from modules.mail import module as mail
+from modules.settings import module as settings_module
+from modules.teams import module as teams_module
 from modules.realtime.routes import register as register_realtime
 
 app = Flaxon.from_settings()
@@ -56,6 +59,9 @@ app.mount_static("/static", str(settings.BASE_DIR / "static"))
 
 app.mount_module(accounts, prefix="")
 app.mount_module(mail, prefix="")
+app.mount_module(gmail_module, prefix="")
+app.mount_module(settings_module, prefix="")
+app.mount_module(teams_module, prefix="")
 app.mount_module(inbound, prefix="")
 
 register_realtime(app)

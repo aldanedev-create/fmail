@@ -43,6 +43,6 @@ describe('MessageRow', () => {
   it('shows attachment indicator when attachments exist', () => {
     const withAtt = { ...messageFixture, attachments: [{ id: 1, filename: 'a.txt', content_type: 'text/plain', size: 10 }] }
     renderWithInertia(<MessageRow message={withAtt} folder="inbox" />)
-    expect(screen.getByTitle('Has attachments')).toBeInTheDocument()
+    expect(screen.getByLabelText('Has attachments')).toBeInTheDocument()
   })
 })

@@ -12,7 +12,7 @@ from core.auth import current_user
 from core.mailer import send_mail
 from core.validation import clean
 from core.ws_auth import make_ws_token
-from models import Attachment, Label, Message, MessageLabel, Thread, User
+from models import Attachment, Label, Message, MessageLabel, Thread, User, UserSettings
 from modules.realtime.service import broadcast_new_mail
 
 from .module import mail
@@ -21,6 +21,7 @@ log = logging.getLogger("fmail.mail")
 log = logging.getLogger("fmail.mail")
 
 from .service import (
+    thread_messages as _thread_messages_raw,
     MAX_ATTACHMENT_SIZE,
     cleanup_orphan_attachments,
     cleanup_orphan_attachments,
@@ -43,6 +44,11 @@ def _int_param(value, default=1):
         return default
 
 
+async def _teams_prop(user) -> list[dict]:
+    from modules.teams.service import teams_for
+    return await teams_for(user)
+
+
 def _body_as_html(data: dict) -> str:
     """Return the HTML body for prefill; wrap plain-text body when body_html is missing."""
     html = data.get("body_html")
@@ -56,6 +62,14 @@ def _body_as_html(data: dict) -> str:
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     )
     return f"<p>{escaped}</p>"
+
+
+async def _signature_html_for(user) -> str:
+    """Return the user's signature HTML if enabled and non-empty."""
+    settings_row = await UserSettings.get_or_none(user=user)
+    if settings_row and settings_row.signature_enabled and settings_row.signature_html:
+        return settings_row.signature_html
+    return ""
 
 
 async def _read_upload(file_obj) -> bytes:
@@ -79,8 +93,38 @@ async def mailbox(request: Request):
     user = await current_user(request)
     if not user:
         return inertia.redirect(request, "/login")
+
+    # Team inbox mode — ?team=<slug>
+    team_slug = request.query.get("team", "")
+    if team_slug:
+        from modules.teams.service import is_member, list_team_messages, teams_for
+        from models import Team
+        team = await Team.get_or_none(slug=team_slug)
+        if team and await is_member(user, team):
+            search = request.query.get("q", "") or ""
+            page = _int_param(request.query.get("page"), 1)
+            rows, total = await list_team_messages(team, search, page)
+            counts = await unread_counts(user)
+            labels = await labels_for(user)
+            return await inertia.render(
+                "Mailbox",
+                {
+                    "me": user.email,
+                    "folder": "team",
+                    "team": {"slug": team.slug, "name": team.name},
+                    "messages": rows, "page": page, "total": total,
+                    "per_page": 50, "search": search,
+                    "counts": counts, "labels": labels,
+                    "ws_token": make_ws_token(user.id),
+                    "active_label_id": None,
+                    "teams": await teams_for(user),
+                },
+                request,
+            )
+        return inertia.redirect(request, "/")
+
     folder = request.query.get("folder", "inbox")
-    if folder not in {"inbox", "sent", "starred", "trash", "draft"}:
+    if folder not in {"inbox", "sent", "starred", "trash", "draft", "spam", "all", "important"}:
         folder = "inbox"
     search = request.query.get("q", "") or ""
     page = _int_param(request.query.get("page"), 1)
@@ -96,6 +140,7 @@ async def mailbox(request: Request):
             "page": page, "total": total, "per_page": 50, "search": search,
             "counts": counts, "labels": labels, "ws_token": make_ws_token(user.id),
             "active_label_id": label_id,
+            "teams": await _teams_prop(user),
         },
         request,
     )
@@ -107,20 +152,42 @@ async def thread_page(request: Request, thread_id: int):
     user = await current_user(request)
     if not user:
         return inertia.redirect(request, "/login")
+
+    from models import Team, TeamMember
+    from modules.teams.service import can_access_thread, teams_for
+
     thread = await Thread.get_or_none(id=thread_id, owner=user)
-    if not thread:
-        raise HTTPException(404, "Thread not found")
-    # Mark every unread message in this thread as read now that the user opened it.
-    await Message.filter(thread=thread, owner=user, read=False).update(read=True)
+    if not thread or not await can_access_thread(user, thread):
+        thread = await Thread.get_or_none(id=thread_id)
+        if not thread or not await can_access_thread(user, thread):
+            raise HTTPException(404, "Thread not found")
+
+    # Mark readable messages as read
+    team_ids = [tm.team_id for tm in await TeamMember.filter(user=user).all()]
+    if team_ids:
+        await Message.filter(thread=thread, owner=user, read=False).update(read=True)
+
     rows = await thread_messages(user, thread)
     counts = await unread_counts(user)
     labels = await labels_for(user)
+
+    # Detect team context for Reply/Forward URLs
+    team_context = None
+    first_msg = await Message.filter(thread=thread).first()
+    if first_msg and first_msg.team_id:
+        t = await Team.get_or_none(id=first_msg.team_id)
+        if t:
+            team_context = {"slug": t.slug, "name": t.name}
+
     return await inertia.render(
         "Thread",
         {
             "me": user.email,
             "thread": {"id": thread.id, "subject": thread.subject},
-            "messages": rows, "counts": counts, "labels": labels, "folder": "thread",
+            "messages": rows, "counts": counts, "labels": labels,
+            "folder": "thread",
+            "team_context": team_context,
+            "teams": await teams_for(user),
         },
         request,
     )
@@ -133,11 +200,12 @@ async def compose_page(request: Request):
     if not user:
         return inertia.redirect(request, "/login")
 
+    team_slug = request.query.get("team", "")
     reply_id = request.query.get("reply", "")
     forward_id = request.query.get("forward", "")
     draft_id = request.query.get("draft", "")
     mode = "new"
-    prefill = {"to": "", "subject": "", "body_html": "<p></p>", "draft_id": None}
+    prefill = {"to": "", "subject": "", "body_html": "<p></p>", "draft_id": None, "team_slug": None}
 
     # Check session prefill first (populated when a send fails) so the user's text
     # isn't lost on a validation error.
@@ -178,6 +246,24 @@ async def compose_page(request: Request):
                 "body_html": f"<blockquote>{msg.body}</blockquote>", "draft_id": None,
             }
 
+    # Team context — attach to prefill so send can set team on the sent copy
+    if team_slug:
+        from models import Team
+        from modules.teams.service import is_member
+        t = await Team.get_or_none(slug=team_slug)
+        if t and await is_member(user, t):
+            prefill["team_slug"] = t.slug
+
+    # Apply the user's signature on fresh / reply / forward composes — never
+    # on resumed drafts or error-redirect prefills (the body already contains it).
+    if not from_session and mode != "draft":
+        sig = await _signature_html_for(user)
+        if sig:
+            if mode == "new":
+                prefill["body_html"] = f"<p></p>{sig}"
+            else:  # reply / forward — signature goes above the quoted text
+                prefill["body_html"] = f"<p></p>{sig}{prefill['body_html']}"
+
     counts = await unread_counts(user)
     labels = await labels_for(user)
     return await inertia.render(
@@ -203,7 +289,6 @@ async def send(request: Request):
         return _compose_prefill_redirect(request, inertia, data,
                                           errors={"to": "Enter a valid email address"})
 
-    # Local user lookup is optional — external addresses are allowed.
     to = await User.get_or_none(email=to_email)
 
     subject = clean(data, "subject", 200)
@@ -211,6 +296,15 @@ async def send(request: Request):
     body_html = data.get("body_html")
     draft_id = data.get("draft_id")
     attachment_ids_raw = data.get("attachment_ids") or []
+    team_slug = data.get("team_slug")
+
+    team_obj = None
+    if team_slug:
+        from models import Team
+        from modules.teams.service import is_member
+        t = await Team.get_or_none(slug=team_slug)
+        if t and await is_member(user, t):
+            team_obj = t
 
     draft = None
     if draft_id:
@@ -232,7 +326,6 @@ async def send(request: Request):
                                               errors={"attachments": "Attachment not found or already used"})
         pending.append(att)
 
-    # Save FIRST (transaction), then attempt SMTP. A failed send leaves the record.
     now = datetime.now(timezone.utc)
     content = {
         "sender": user.email,
@@ -251,15 +344,14 @@ async def send(request: Request):
         thread_from = await find_or_create_thread(user, subject, now)
         sent_msg = await Message.create(
             owner=user, thread=thread_from, folder="sent", read=True,
-            status=initial_status, **content,
+            status=initial_status, team=team_obj, **content,
         )
         if to:
             thread_to = await find_or_create_thread(to, subject, now)
             inbox_msg = await Message.create(
                 owner=to, thread=thread_to, folder="inbox",
-                status="sent", **content,
+                status="sent", team=team_obj, **content,
             )
-
         for att in pending:
             if inbox_msg:
                 att.message = inbox_msg
@@ -274,8 +366,8 @@ async def send(request: Request):
                 storage_key=att.storage_key,
             )
 
-    # SMTP only for external recipients. Local delivery is already complete via DB.
     smtp_ok = True
+    gmail_result = None
     if not to:
         smtp_attachments = []
         for att in pending:
@@ -287,19 +379,24 @@ async def send(request: Request):
                     "content_type": att.content_type,
                 })
         try:
-            await send_mail(
+            gmail_result = await send_mail(
+                user=user,
                 to=to_email, subject=subject, body_text=body_text,
                 body_html=body_html, attachments=smtp_attachments,
             )
         except Exception:
-            log.exception("SMTP send failed")
+            log.exception("send failed")
             smtp_ok = False
 
-    if smtp_ok and sent_msg and sent_msg.status == "pending":
-        sent_msg.status = "sent"
-        await sent_msg.save()
-    elif (not smtp_ok) and (not to) and sent_msg:
-        sent_msg.status = "failed"
+    if sent_msg:
+        if smtp_ok and sent_msg.status == "pending":
+            sent_msg.status = "sent"
+        elif (not smtp_ok) and (not to):
+            sent_msg.status = "failed"
+        if gmail_result and gmail_result.get("gmail_id"):
+            sent_msg.source = "gmail"
+            sent_msg.gmail_id = gmail_result["gmail_id"]
+            sent_msg.gmail_thread_id = gmail_result.get("gmail_thread_id")
         await sent_msg.save()
 
     if to:
@@ -427,12 +524,13 @@ async def update(request: Request, message_id: int, action: str):
     user = await current_user(request)
     if not user:
         return inertia.redirect(request, "/login")
-    message = await Message.get_or_none(id=message_id, owner=user)
-    if not message:
+    from modules.teams.service import can_access_message
+    message = await Message.get_or_none(id=message_id)
+    if not message or not await can_access_message(user, message):
         raise HTTPException(404, "Message not found")
 
     folder = request.query.get("folder", "inbox")
-    safe_folder = folder if folder in {"sent", "starred", "trash"} else "inbox"
+    safe_folder = folder if folder in {"sent", "starred", "trash", "spam", "important", "all"} else "inbox"
 
     if action == "read":
         message.read = True
@@ -455,10 +553,51 @@ async def update(request: Request, message_id: int, action: str):
     elif action == "delete":
         await delete_message_and_files(message)
         safe_folder = "trash"
+    elif action == "spam":
+        if message.folder != "spam":
+            message.previous_folder = message.folder
+        message.folder = "spam"
+        await message.save()
+        safe_folder = "inbox"
+    elif action == "notspam":
+        if message.folder == "spam":
+            message.folder = message.previous_folder or "inbox"
+            message.previous_folder = None
+            await message.save()
+        safe_folder = "spam"
+    elif action == "important":
+        message.important = not message.important
+        await message.save()
+        # safe_folder unchanged — stay on the current view
     else:
         raise HTTPException(404, "Unknown action")
 
     return inertia.redirect(request, f"/?folder={safe_folder}")
+
+
+@mail.get("/labels")
+async def labels_page(request: Request):
+    inertia = get_inertia()
+    user = await current_user(request)
+    if not user:
+        return inertia.redirect(request, "/login")
+    counts = await unread_counts(user)
+    labels = await labels_for(user)
+    # Include message counts per label
+    from models import MessageLabel
+    for l in labels:
+        l["message_count"] = await MessageLabel.filter(label_id=l["id"]).count()
+    return await inertia.render(
+        "Labels",
+        {
+            "me": user.email,
+            "folder": "labels",
+            "counts": counts,
+            "labels": labels,
+            "ws_token": make_ws_token(user.id),
+        },
+        request,
+    )
 
 
 @mail.post("/labels")
@@ -474,6 +613,40 @@ async def create_label(request: Request):
     color = clean(data, "color", 7) or "#6b7280"
     await Label.create(owner=user, name=name, color=color)
     return inertia.redirect(request, "/", flash={"success": "Label created"})
+
+
+@mail.post("/labels/<int:label_id>")
+async def update_label(request: Request, label_id: int):
+    inertia = get_inertia()
+    user = await current_user(request)
+    if not user:
+        return inertia.redirect(request, "/login")
+    label = await Label.get_or_none(id=label_id, owner=user)
+    if not label:
+        raise HTTPException(404, "Label not found")
+    data = await request.json()
+    name = clean(data, "name", 60)
+    if not name:
+        return inertia.redirect(request, "/labels", errors={"name": "Label name required"})
+    label.name = name
+    label.color = clean(data, "color", 7) or label.color
+    await label.save()
+    return inertia.redirect(request, "/labels", flash={"success": "Label updated"})
+
+
+@mail.post("/labels/<int:label_id>/delete")
+async def delete_label(request: Request, label_id: int):
+    inertia = get_inertia()
+    user = await current_user(request)
+    if not user:
+        return inertia.redirect(request, "/login")
+    label = await Label.get_or_none(id=label_id, owner=user)
+    if not label:
+        raise HTTPException(404, "Label not found")
+    # Cascade — remove all message-label links first
+    await MessageLabel.filter(label=label).delete()
+    await label.delete()
+    return inertia.redirect(request, "/labels", flash={"success": "Label deleted"})
 
 
 @mail.post("/messages/<int:message_id>/labels")

@@ -14,6 +14,12 @@ def test_env(tmp_path_factory):
     os.environ["DATABASE_URL"] = f"sqlite://{tmp / 'test.sqlite3'}"
     os.environ["FLAXON_DEBUG"] = "1"
     os.environ.setdefault("FLAXON_SECRET_KEY", "test-secret-not-for-production-use-only-32-bytes-minimum")
+
+    # Gmail OAuth — disabled in tests by default (routes mock-check anyway)
+    os.environ.setdefault("GOOGLE_CLIENT_ID", "")
+    os.environ.setdefault("GOOGLE_CLIENT_SECRET", "")
+    os.environ.setdefault("GOOGLE_REDIRECT_URI", "http://testserver/auth/google/callback")
+    os.environ.setdefault("GMAIL_SYNC_ENABLED", "0")
     os.environ["INBOUND_WEBHOOK_SECRET"] = "test-webhook-secret"
     subprocess.run(
         [sys.executable, "management.py", "migrate"],

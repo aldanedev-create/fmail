@@ -40,3 +40,12 @@ WS_ALLOWED_ORIGINS = env.list("WS_ALLOWED_ORIGINS", default=[])
 INBOUND_ENABLED = env.bool("INBOUND_ENABLED", default=True)
 ALLOW_SQLITE_IN_PRODUCTION = env.bool("ALLOW_SQLITE_IN_PRODUCTION", default=False)
 MAIL_ALLOW_CONSOLE = env.bool("MAIL_ALLOW_CONSOLE", default=False)
+
+# --- Gmail OAuth (Track B) ---
+GOOGLE_CLIENT_ID = env.str("GOOGLE_CLIENT_ID", default="")
+GOOGLE_CLIENT_SECRET = env.str("GOOGLE_CLIENT_SECRET", default="")
+GOOGLE_REDIRECT_URI = env.str("GOOGLE_REDIRECT_URI", default="http://localhost:8000/auth/google/callback")
+GMAIL_SYNC_ENABLED = env.bool("GMAIL_SYNC_ENABLED", default=False)
+
+# Public "Try the demo" button. Disable for real deployments.
+DEMO_ENABLED = env.bool("DEMO_ENABLED", default=True)

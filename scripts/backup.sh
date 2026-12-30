@@ -26,3 +26,4 @@ if [ -d data/attachments ]; then
   tar czf "backups/attachments-${STAMP}.tgz" -C data attachments
   echo "backup: backups/attachments-${STAMP}.tgz"
 fi
+

@@ -833,3 +833,425 @@ body {
   .gm-row-time { display: none; }
   .gm-thread { padding: 0 12px 16px; }
 }
+
+.gm-row-important { color: var(--gm-star); }
+
+.gm-row-important { color: var(--gm-star); }
+
+/* ---- Settings page ---- */
+.gm-settings {
+  padding: 24px 32px 48px;
+  max-width: 720px;
+}
+
+.gm-settings-title {
+  font-size: 22px;
+  font-weight: 400;
+  margin: 0 0 24px;
+  color: var(--gm-text);
+}
+
+.gm-settings-card {
+  background: white;
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 16px;
+}
+
+.gm-settings-card--placeholder {
+  background: #fafbfc;
+}
+
+.gm-settings-section-title {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0 0 12px;
+  color: var(--gm-text);
+}
+
+.gm-settings-help {
+  font-size: 13px;
+  color: var(--gm-text-muted);
+  margin: 0 0 16px;
+}
+
+.gm-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gm-settings-label {
+  font-size: 12px;
+  color: var(--gm-text-muted);
+  margin-bottom: 2px;
+}
+
+.gm-settings-value {
+  font-size: 14px;
+  color: var(--gm-text);
+}
+
+.gm-settings-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin-bottom: 16px;
+  cursor: pointer;
+  color: var(--gm-text);
+}
+
+.gm-settings-toolbar {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.gm-settings-toolbar button {
+  background: transparent;
+  border: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+  color: var(--gm-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gm-settings-toolbar button:hover {
+  background: var(--gm-hover);
+}
+
+.gm-settings-editor {
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 8px;
+  padding: 12px 16px;
+  min-height: 100px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  background: white;
+}
+
+.gm-settings-editor .ProseMirror {
+  outline: none;
+  min-height: 76px;
+}
+
+.gm-settings-editor .ProseMirror p {
+  margin: 0 0 8px;
+}
+
+.gm-sidebar-footer {
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+/* ---- Labels management page ---- */
+.gm-labels-page {
+  padding: 24px 32px 48px;
+  max-width: 720px;
+}
+
+.gm-labels-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.gm-labels-new-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: #f8f9fa;
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.gm-labels-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.gm-label-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--gm-border);
+  background: white;
+}
+
+.gm-label-row:last-child { border-bottom: none; }
+
+.gm-label-row-edit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.gm-label-row-color {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 6px;
+  cursor: pointer;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.gm-label-row-name {
+  font-size: 14px;
+  color: var(--gm-text);
+  flex: 1;
+}
+
+input.gm-label-row-name {
+  padding: 6px 10px;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 6px;
+  font-family: inherit;
+  outline: none;
+}
+
+input.gm-label-row-name:focus {
+  border-color: var(--gm-primary);
+}
+
+.gm-label-row-count {
+  font-size: 12px;
+  color: var(--gm-text-muted);
+  margin-left: auto;
+}
+
+.gm-icon-btn--danger:hover {
+  color: var(--gm-danger);
+  background: rgba(217,48,37,.08);
+}
+
+/* ---- Connected Gmail accounts ---- */
+.gm-gmail-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gm-gmail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  background: white;
+}
+
+.gm-gmail-email {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--gm-text);
+}
+
+.gm-gmail-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--gm-text-muted);
+  margin-top: 2px;
+}
+
+.gm-settings-warning {
+  padding: 10px 14px;
+  background: #fef7e0;
+  color: #7c5e00;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+.gm-settings-warning code {
+  background: rgba(0,0,0,.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.gm-btn-danger {
+  border-color: var(--gm-border-strong);
+  color: var(--gm-danger);
+}
+
+.gm-btn-danger:hover {
+  background: var(--gm-danger-soft);
+  border-color: var(--gm-danger);
+  color: var(--gm-danger);
+}
+
+.gm-settings-help--small {
+  font-size: 12px;
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+/* ---- Login demo button ---- */
+.gm-login-demo {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--gm-border);
+  text-align: center;
+  font-size: 13px;
+  color: var(--gm-text-muted);
+}
+
+.gm-login-demo span { display: block; margin-bottom: 10px; }
+.gm-btn-wide { width: 100%; justify-content: center; }
+
+/* ---- Team inbox header ---- */
+.gm-team-header {
+  padding: 20px 24px 8px;
+  border-bottom: 1px solid var(--gm-border);
+}
+
+.gm-team-title {
+  font-size: 22px;
+  font-weight: 400;
+  margin: 0;
+  color: var(--gm-text);
+}
+
+.gm-team-title .small {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  margin-bottom: 4px;
+}
+
+/* ---- Settings team management ---- */
+.gm-team-create-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.gm-team-create-form input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.gm-team-create-form input:focus {
+  border-color: var(--gm-primary);
+}
+
+.gm-team-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gm-team-row {
+  padding: 16px;
+  border: 1px solid var(--gm-border);
+  border-radius: 8px;
+  background: white;
+}
+
+.gm-team-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.gm-team-slug {
+  color: var(--gm-text-muted);
+  font-size: 12px;
+  margin-left: 6px;
+}
+
+.gm-team-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.gm-team-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: white;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--gm-text);
+}
+
+.gm-team-member-chip button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--gm-text-muted);
+  display: flex;
+  align-items: center;
+}
+
+.gm-team-member-chip button:hover { color: var(--gm-danger); }
+
+.gm-team-add-member {
+  display: flex;
+  gap: 8px;
+}
+
+.gm-team-add-member input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--gm-border-strong);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.gm-team-add-member input:focus { border-color: var(--gm-primary); }
+
+/* ---- Assign dropdown ---- */
+.gm-assign-dropdown select {
+  cursor: pointer;
+  appearance: none;
+  padding: 8px 32px 8px 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235f6368' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}

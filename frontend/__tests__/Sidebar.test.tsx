@@ -14,6 +14,20 @@ describe('Sidebar', () => {
     expect(screen.getByTestId('count-trash')).toHaveTextContent('0')
   })
 
+  it('renders Important, All Mail, and Spam links', () => {
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    expect(screen.getByRole('link', { name: /^Important/ })).toHaveAttribute('href', '/?folder=important')
+    expect(screen.getByRole('link', { name: /All Mail/ })).toHaveAttribute('href', '/?folder=all')
+    expect(screen.getByRole('link', { name: /^Spam/ })).toHaveAttribute('href', '/?folder=spam')
+  })
+
+  it('renders Important, All Mail, and Spam links', () => {
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    expect(screen.getByRole('link', { name: /^Important/i })).toHaveAttribute('href', '/?folder=important')
+    expect(screen.getByRole('link', { name: /All Mail/i })).toHaveAttribute('href', '/?folder=all')
+    expect(screen.getByRole('link', { name: /^Spam/i })).toHaveAttribute('href', '/?folder=spam')
+  })
+
   it('marks active folder', () => {
     renderWithInertia(<Sidebar folder="sent" counts={countsFixture} />)
     const link = screen.getByRole('link', { name: /sent/i })
@@ -26,15 +40,52 @@ describe('Sidebar', () => {
     expect(compose).toHaveAttribute('href', '/compose')
   })
 
+  it('renders a Settings link', () => {
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    const settings = screen.getByRole('link', { name: /settings/i })
+    expect(settings).toHaveAttribute('href', '/settings')
+  })
+
+  it('renders a Manage labels link', () => {
+    renderWithInertia(<Sidebar folder="inbox" counts={countsFixture} />)
+    const manage = screen.getByRole('link', { name: /manage labels/i })
+    expect(manage).toHaveAttribute('href', '/labels')
+  })
+
+  it('renders team inboxes when provided', () => {
+    renderWithInertia(
+      <Sidebar
+        folder="inbox"
+        counts={countsFixture}
+        teams={[{ id: 1, slug: 'support', name: 'Support', role: 'owner' }]}
+      />,
+    )
+    const link = screen.getByRole('link', { name: /^Support/ })
+    expect(link).toHaveAttribute('href', '/?team=support')
+  })
+
+  it('highlights the active team', () => {
+    renderWithInertia(
+      <Sidebar
+        folder="team"
+        counts={countsFixture}
+        teams={[{ id: 1, slug: 'support', name: 'Support', role: 'owner' }]}
+        activeTeamSlug="support"
+      />,
+    )
+    const link = screen.getByRole('link', { name: /^Support/ })
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
   it('renders labels as links', () => {
     renderWithInertia(
       <Sidebar
         folder="inbox"
         counts={countsFixture}
-        labels={[{ id: 1, name: 'Important', color: '#f00' }]}
+        labels={[{ id: 1, name: 'Work', color: '#f00' }]}
       />,
     )
-    const link = screen.getByRole('link', { name: /Important/i })
+    const link = screen.getByRole('link', { name: /Work/i })
     expect(link).toHaveAttribute('href', '/?label=1')
   })
 

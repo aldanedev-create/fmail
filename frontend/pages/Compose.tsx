@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { useEditor, EditorContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import DOMPurify from 'dompurify'
+import { Minimize2, Bold, Italic, List, Paperclip, X, Send } from 'lucide-react'
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import type { AttachmentMeta, Counts, Label } from '@/types/domain'
 import type { SharedProps } from '@/types/inertia'
@@ -91,60 +92,94 @@ export default function Compose({ me, mode, prefill, counts, labels, errors, fla
 
   return (
     <Layout me={me} folder={folder} counts={counts} labels={labels} flash={flash}>
-      <h1 className="h4 mb-3">Compose ({mode})</h1>
-      <form onSubmit={submit}>
-        <div className="mb-2">
-          <input
-            aria-label="To"
-            className="form-control"
-            placeholder="To"
-            value={form.data.to}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('to', e.target.value)}
-          />
-          {errors.to && <div role="alert" className="alert alert-danger mt-1 mb-0 py-1 px-2 small">{errors.to}</div>}
+      <div className="gm-compose-modal">
+        <div className="gm-compose-header">
+          <h1 className="gm-compose-title">Compose ({mode})</h1>
+          <button type="button" className="gm-icon-btn" aria-label="Minimize">
+            <Minimize2 size={18} />
+          </button>
         </div>
-        <div className="mb-2">
-          <input
-            aria-label="Subject"
-            className="form-control"
-            placeholder="Subject"
-            value={form.data.subject}
-            onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('subject', e.target.value)}
-          />
-        </div>
-        {editor && (
-          <div className="btn-group mb-2" role="toolbar" aria-label="Formatting">
-            <button type="button" className="btn btn-outline-secondary btn-sm"
-                    onClick={() => editor.chain().focus().toggleBold().run()}>B</button>
-            <button type="button" className="btn btn-outline-secondary btn-sm"
-                    onClick={() => editor.chain().focus().toggleItalic().run()}>I</button>
-            <button type="button" className="btn btn-outline-secondary btn-sm"
-                    onClick={() => editor.chain().focus().toggleBulletList().run()}>•</button>
+
+        <form onSubmit={submit} className="gm-compose-form">
+          <div className="gm-compose-field-row">
+            <input
+              aria-label="To"
+              className="gm-compose-field"
+              placeholder="Recipients"
+              value={form.data.to}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('to', e.target.value)}
+            />
           </div>
-        )}
-        <div className="border rounded p-2 mb-2">
-          <EditorContent editor={editor} />
-        </div>
-        <AttachmentDropzone onFiles={handleFiles} />
-        {uploadError && <div role="alert" className="alert alert-danger">{uploadError}</div>}
-        {errors.attachments && <div role="alert" className="alert alert-danger">{errors.attachments}</div>}
-        {attachments.length > 0 && (
-          <ul aria-label="Pending attachments" className="list-group mb-2">
-            {attachments.map(a => (
-              <li key={a.id} className="list-group-item d-flex justify-content-between align-items-center">
-                {a.filename} <span className="text-muted small">({a.size} bytes)</span>
-                <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => removeAttachment(a.id)}>
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="btn-group">
-          <button className="btn btn-primary" disabled={form.processing}>Send</button>
-          <button type="button" className="btn btn-outline-secondary" onClick={saveDraft}>Save draft</button>
-        </div>
-      </form>
+          {errors.to && <div role="alert" className="gm-compose-error">{errors.to}</div>}
+
+          <div className="gm-compose-field-row">
+            <input
+              aria-label="Subject"
+              className="gm-compose-field"
+              placeholder="Subject"
+              value={form.data.subject}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => form.setData('subject', e.target.value)}
+            />
+          </div>
+
+          <div className="gm-compose-body">
+            <EditorContent editor={editor} />
+          </div>
+
+          {editor && (
+            <div className="gm-compose-toolbar" role="toolbar" aria-label="Formatting">
+              <button type="button" aria-label="Bold"
+                      onClick={() => editor.chain().focus().toggleBold().run()}>
+                <Bold size={16} />
+              </button>
+              <button type="button" aria-label="Italic"
+                      onClick={() => editor.chain().focus().toggleItalic().run()}>
+                <Italic size={16} />
+              </button>
+              <button type="button" aria-label="Bullet list"
+                      onClick={() => editor.chain().focus().toggleBulletList().run()}>
+                <List size={16} />
+              </button>
+            </div>
+          )}
+
+          <AttachmentDropzone onFiles={handleFiles} />
+          {uploadError && <div role="alert" className="gm-compose-error">{uploadError}</div>}
+          {errors.attachments && <div role="alert" className="gm-compose-error">{errors.attachments}</div>}
+
+          {attachments.length > 0 && (
+            <ul aria-label="Pending attachments" className="gm-attach-list">
+              {attachments.map(a => (
+                <li key={a.id} className="gm-attach-item">
+                  <span className="d-flex align-items-center gap-2">
+                    <Paperclip size={14} /> {a.filename}
+                    <span className="text-muted small">({a.size} bytes)</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="gm-attach-remove"
+                    aria-label="Remove attachment"
+                    onClick={() => removeAttachment(a.id)}
+                  >
+                    <X size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="gm-compose-footer">
+            <div className="d-flex align-items-center gap-2">
+              <button className="gm-compose-send" disabled={form.processing}>
+                <Send size={14} /> Send
+              </button>
+              <button type="button" className="gm-btn gm-btn-ghost" onClick={saveDraft}>
+                Save draft
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </Layout>
   )
 }

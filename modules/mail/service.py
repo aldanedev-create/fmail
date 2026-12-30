@@ -44,7 +44,17 @@ async def unread_counts(user: User) -> dict[str, int]:
     sent = await Message.filter(owner=user, folder="sent").count()
     trash = await Message.filter(owner=user, folder="trash").count()
     draft = await Message.filter(owner=user, folder="draft").count()
-    return {"inbox": inbox, "starred": starred, "sent": sent, "trash": trash, "draft": draft}
+    spam = await Message.filter(owner=user, folder="spam").count()
+    important = (
+        await Message.filter(owner=user, important=True)
+        .exclude(folder="trash")
+        .exclude(folder="spam")
+        .count()
+    )
+    return {
+        "inbox": inbox, "starred": starred, "sent": sent,
+        "trash": trash, "draft": draft, "spam": spam, "important": important,
+    }
 
 
 async def list_messages(user: User, folder: str, search: str, page: int, per_page: int = 50, label_id: int | None = None):
@@ -65,6 +75,10 @@ async def list_messages(user: User, folder: str, search: str, page: int, per_pag
     else:
         if folder == "starred":
             base = base.filter(starred=True).exclude(folder="trash")
+        elif folder == "all":
+            base = base.exclude(folder="trash").exclude(folder="spam")
+        elif folder == "important":
+            base = base.filter(important=True).exclude(folder="trash").exclude(folder="spam")
         else:
             base = base.filter(folder=folder)
 
@@ -113,6 +127,8 @@ async def list_messages(user: User, folder: str, search: str, page: int, per_pag
             "body_html": m.body_html,
             "read": m.read,
             "starred": m.starred,
+            "important": m.important,
+            "folder": m.folder,
             "status": m.status,
             "created_at": m.created_at.isoformat(),
             "attachments": atts_by_msg.get(m.id, []),
@@ -127,7 +143,19 @@ async def labels_for(user: User) -> list[dict]:
 
 
 async def thread_messages(user: User, thread: Thread) -> list[dict]:
-    msgs = await Message.filter(owner=user, thread=thread).order_by("id")
+    # Team-aware: a thread may include messages from user's teams
+    try:
+        from models import TeamMember
+        team_ids = [m.team_id for m in await TeamMember.filter(user=user).all()]
+    except Exception:
+        team_ids = []
+    if team_ids:
+        from tortoise.expressions import Q
+        msgs = await Message.filter(thread=thread).filter(
+            Q(owner=user) | Q(team_id__in=team_ids)
+        ).order_by("id")
+    else:
+        msgs = await Message.filter(owner=user, thread=thread).order_by("id")
     msg_ids = [m.id for m in msgs]
     all_atts = await Attachment.filter(message_id__in=msg_ids).values(
         "id", "message_id", "filename", "content_type", "size"
@@ -157,7 +185,8 @@ async def thread_messages(user: User, thread: Thread) -> list[dict]:
         rows.append({
             "id": m.id, "sender": m.sender, "recipient": m.recipient,
             "subject": m.subject, "body": m.body, "body_html": m.body_html,
-            "read": m.read, "starred": m.starred, "status": m.status,
+            "read": m.read, "starred": m.starred, "important": m.important,
+            "folder": m.folder, "status": m.status,
             "created_at": m.created_at.isoformat(),
             "attachments": atts_by_msg.get(m.id, []),
             "labels": labels_by_msg.get(m.id, []),
